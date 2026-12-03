@@ -130,10 +130,11 @@ func (b *streamBoard) rows(ctx context.Context, h *Handler, isu string) ([]model
 			e, ok := byKey[key]
 			if !ok {
 				e = &models.GradeEntry{
-					Name:  models.ShortName(row.FullName),
-					Group: row.Group,
-					Parts: map[string]*float64{},
-					Labs:  map[string]models.GradeLab{},
+					Name:    models.ShortName(row.FullName),
+					Group:   row.Group,
+					Parts:   map[string]*float64{},
+					Pending: map[string]float64{},
+					Labs:    map[string]models.GradeLab{},
 				}
 				byKey[key] = e
 			}

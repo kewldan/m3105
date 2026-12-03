@@ -55,6 +55,7 @@ func (h *Handler) myGrades(ctx context.Context, isu string) ([]models.MyGrade, e
 			Group:     r.Group,
 			Total:     r.Total,
 			Parts:     r.Parts,
+			Pending:   nonNilPending(r.Pending),
 			Labs:      src.Scheme.Labs(src.Columns, r.Details),
 			Course:    models.Place{Rank: r.CourseRank, Size: r.CourseSize},
 			InGroup:   models.Place{Rank: r.GroupRank, Size: r.GroupSize},
@@ -163,6 +164,7 @@ func (h *Handler) getGrades(w http.ResponseWriter, r *http.Request) {
 			Group:     row.Group,
 			Total:     row.Total,
 			Parts:     row.Parts,
+			Pending:   nonNilPending(row.Pending),
 			Labs:      sources[selected].Scheme.Labs(sources[selected].Columns, row.Details),
 			ChangedAt: row.ChangedAt,
 			Me:        user.ISU != "" && row.ISU == user.ISU,
@@ -223,4 +225,12 @@ func (h *Handler) mountGradeSources(r chi.Router) {
 		},
 		del: st.DeleteGradeSource,
 	})
+}
+
+// nonNilPending keeps "pending" an object in JSON for rows synced before it existed.
+func nonNilPending(m map[string]float64) map[string]float64 {
+	if m == nil {
+		return map[string]float64{}
+	}
+	return m
 }

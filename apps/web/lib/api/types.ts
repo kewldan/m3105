@@ -561,6 +561,8 @@ export type MeResponse = {
 // ---- scores from external sheets ----
 
 export type GradeParts = GradeEntry["parts"];
+/** Graded but not yet counted scores by column key; not in the total. */
+export type GradePendingParts = GradeEntry["pending"];
 export type GradeLabs = GradeEntry["labs"];
 
 export type Place = { rank: number; size: number };
@@ -570,6 +572,7 @@ export type MyGrade = {
   group: string;
   total: number;
   parts: GradeParts;
+  pending: GradePendingParts;
   labs: GradeLabs;
   course: Place;
   inGroup: Place;
@@ -578,7 +581,16 @@ export type MyGrade = {
   changedAt: string;
 };
 
-export type AdminGradeColumn = GradeColumn & { header: string };
+/**
+ * Where a column's score waits before the teacher counts it: the tab, the
+ * score column on it and the flag column whose TRUE means counted.
+ */
+export type GradePending = { tab: string; header: string; done: string };
+
+export type AdminGradeColumn = GradeColumn & {
+  header: string;
+  pending?: GradePending;
+};
 
 /**
  * Labs graded with modifiers: block headers next to each lab's total and

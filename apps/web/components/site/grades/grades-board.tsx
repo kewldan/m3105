@@ -244,6 +244,14 @@ function RatingList({
                     >
                       ⏳
                     </span>
+                  ) : r.pending?.[col.key] != null ? (
+                    <span
+                      key={col.key}
+                      className="w-9 rounded bg-amber-500/15 text-center text-xs text-amber-700 tabular-nums dark:text-amber-300"
+                      title={`${col.label}: проверено на ${fmtScore(r.pending?.[col.key])}, ещё не засчитано (засчитано ${fmtScore(r.parts[col.key])})`}
+                    >
+                      {fmtScore(r.pending?.[col.key])}
+                    </span>
                   ) : (
                     <span
                       key={col.key}
@@ -282,6 +290,7 @@ function RatingList({
                 <PartBars
                   columns={source.columns.filter((c) => !(c.key in r.labs))}
                   parts={r.parts}
+                  pending={r.pending}
                   color={source.subjectColor}
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">

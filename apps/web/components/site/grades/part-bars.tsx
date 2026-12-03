@@ -1,4 +1,9 @@
-import type { GradeColumn, GradeParts, SubjectColor } from "@/lib/api/types";
+import type {
+  GradeColumn,
+  GradeParts,
+  GradePendingParts,
+  SubjectColor,
+} from "@/lib/api/types";
 import { fmtScore } from "@/lib/grades";
 import { subjectColor } from "@/lib/subject-colors";
 import { cn } from "@/lib/utils";
@@ -6,16 +11,20 @@ import { cn } from "@/lib/utils";
 /**
  * Score breakdown: one thin bar per sheet column. Columns missing from the
  * student's tab (another stream with other labs) have no key in `parts` and
- * are left out; an empty cell is null and shows as «—».
+ * are left out; an empty cell is null and shows as «—». A score graded but
+ * not yet counted (`pending`, e.g. homework before its defence) shows next to
+ * the counted one and as a pale stretch of the bar.
  */
 export function PartBars({
   columns,
   parts,
+  pending = {},
   color,
   className,
 }: {
   columns: GradeColumn[];
   parts: GradeParts;
+  pending?: GradePendingParts;
   color: SubjectColor | "";
   className?: string;
 }) {
@@ -29,38 +38,59 @@ export function PartBars({
           col.max > 0 && v != null ? Math.min(100, (v / col.max) * 100) : 0;
         // Сверх максимума — бонус («плюсики» за то, что сверх задания).
         const bonus = col.max > 0 && v != null && v > col.max ? v - col.max : 0;
+        const wait = pending[col.key];
+        const waitP =
+          col.max > 0 && wait != null
+            ? Math.min(100, (wait / col.max) * 100)
+            : 0;
         return (
           <li key={col.key} className="space-y-1">
             <div className="flex items-baseline justify-between gap-2 text-xs">
               <span className="truncate text-muted-foreground">
                 {col.label}
               </span>
-              <span className="shrink-0 font-medium tabular-nums">
-                {bonus ? (
-                  <>
-                    {fmtScore(col.max)}
-                    <span
-                      className="ml-1 rounded bg-emerald-500/15 px-1 text-emerald-700 dark:text-emerald-300"
-                      title="Бонус сверх максимума за лабу"
-                    >
-                      +{fmtScore(bonus)}
-                    </span>
-                  </>
-                ) : (
-                  fmtScore(v)
-                )}
-                {col.max > 0 ? (
-                  <span className="text-muted-foreground">
-                    {" "}
-                    / {fmtScore(col.max)}
+              <span className="flex shrink-0 items-baseline gap-1.5 font-medium tabular-nums">
+                {wait != null ? (
+                  <span
+                    className="rounded bg-amber-500/15 px-1 font-normal text-amber-700 dark:text-amber-300"
+                    title="Работа проверена, но балл ещё не засчитан в таблицу (например, до защиты) и в итог не входит"
+                  >
+                    {fmtScore(wait)} не засчитано
                   </span>
                 ) : null}
+                <span>
+                  {bonus ? (
+                    <>
+                      {fmtScore(col.max)}
+                      <span
+                        className="ml-1 rounded bg-emerald-500/15 px-1 text-emerald-700 dark:text-emerald-300"
+                        title="Бонус сверх максимума за лабу"
+                      >
+                        +{fmtScore(bonus)}
+                      </span>
+                    </>
+                  ) : (
+                    fmtScore(v)
+                  )}
+                  {col.max > 0 ? (
+                    <span className="text-muted-foreground">
+                      {" "}
+                      / {fmtScore(col.max)}
+                    </span>
+                  ) : null}
+                </span>
               </span>
             </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+            <div className="relative h-1.5 overflow-hidden rounded-full bg-muted">
+              {waitP > p ? (
+                <div
+                  className="absolute inset-y-0 left-0 rounded-full bg-amber-500/40 transition-[width] duration-700 ease-out"
+                  style={{ width: `${waitP}%` }}
+                />
+              ) : null}
               <div
                 className={cn(
-                  "h-full rounded-full transition-[width] duration-700 ease-out",
+                  "relative h-full rounded-full transition-[width] duration-700 ease-out",
                   subjectColor(color).dot,
                 )}
                 style={{ width: `${p}%` }}

@@ -22,6 +22,22 @@ type GradeColumn struct {
 	// SourceID is set only on a stream rating's columns: the subject's source
 	// whose total the column is. Never stored.
 	SourceID int64 `json:"sourceId,omitempty"`
+	// Pending is where the column's score waits before the teacher counts it.
+	Pending *GradePending `json:"pending,omitempty"`
+}
+
+// GradePending points at a score the teacher has graded but not counted yet:
+// a homework tab where the tasks are scored, while the summary tab keeps 0
+// until the flag column says the work is defended. The site shows it next to
+// the counted score and leaves it out of the total.
+type GradePending struct {
+	// Tab is the tab's name, matched exactly.
+	Tab string `json:"tab"`
+	// Header is the column with the score on that tab.
+	Header string `json:"header"`
+	// Done is the column whose TRUE means the score is counted; empty — the
+	// score is pending whenever it is more than the counted one.
+	Done string `json:"done"`
 }
 
 // GradeSource is an external spreadsheet with scores for one subject.
@@ -157,6 +173,15 @@ func (in *GradeSourceInput) Validate() error {
 		if c.Label == "" {
 			c.Label = c.Header
 		}
+		if p := c.Pending; p != nil {
+			p.Tab, p.Header, p.Done = strings.TrimSpace(p.Tab), strings.TrimSpace(p.Header), strings.TrimSpace(p.Done)
+			switch {
+			case p.Tab == "" && p.Header == "" && p.Done == "":
+				c.Pending = nil
+			case p.Tab == "" || p.Header == "":
+				ve.Add("columns", fmt.Sprintf("Столбец %d: для предварительного балла нужны вкладка и столбец", i+1))
+			}
+		}
 		switch {
 		case c.Header == "":
 			ve.Add("columns", fmt.Sprintf("Столбец %d: нет заголовка", i+1))
@@ -189,8 +214,11 @@ type GradeRow struct {
 	Total    float64             `db:"total" json:"total"`
 	Parts    map[string]*float64 `db:"parts" json:"parts"`
 	// Details are the lab blocks' cells by part key (see GradeScheme).
-	Details   map[string]LabCells `db:"details" json:"-"`
-	ChangedAt time.Time           `db:"changed_at" json:"changedAt"`
+	Details map[string]LabCells `db:"details" json:"-"`
+	// Pending are graded but not yet counted scores by part key (see
+	// GradePending); only those above the counted score are kept.
+	Pending   map[string]float64 `db:"pending" json:"-"`
+	ChangedAt time.Time          `db:"changed_at" json:"changedAt"`
 }
 
 // GradeEntry is a row as shown in the rating: no ISU, a short name.
@@ -201,6 +229,8 @@ type GradeEntry struct {
 	Total     float64             `json:"total"`
 	Parts     map[string]*float64 `json:"parts"`
 	ChangedAt time.Time           `json:"changedAt"`
+	// Pending are graded scores the teacher has not counted yet, by part key.
+	Pending map[string]float64 `json:"pending"`
 	// Labs is the state of each lab block by part key; empty without a scheme.
 	Labs map[string]GradeLab `json:"labs"`
 	// User is the site account the row belongs to.
@@ -266,6 +296,7 @@ type MyGrade struct {
 	Group   string              `json:"group"`
 	Total   float64             `json:"total"`
 	Parts   map[string]*float64 `json:"parts"`
+	Pending map[string]float64  `json:"pending"`
 	Labs    map[string]GradeLab `json:"labs"`
 	Course  Place               `json:"course"`
 	InGroup Place               `json:"inGroup"`

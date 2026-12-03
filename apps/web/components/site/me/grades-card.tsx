@@ -87,6 +87,7 @@ function GradeRow({ g }: { g: MyGrade }) {
         <PartBars
           columns={g.source.columns.filter((c) => !(c.key in g.labs))}
           parts={g.parts}
+          pending={g.pending}
           color={g.source.subjectColor}
         />
         <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">

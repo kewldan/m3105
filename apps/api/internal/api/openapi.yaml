@@ -1143,6 +1143,13 @@ components:
           type: object
           description: Баллы по столбцам `columns`; столбца нет на вкладке — ключа нет, пустая ячейка — `null`
           additionalProperties: { oneOf: [{ type: number }, { type: "null" }] }
+        pending:
+          type: object
+          description: >-
+            Предварительные баллы по ключам `columns`: работа проверена (на вкладке задания), но преподаватель
+            ещё не засчитал её в сводную таблицу, например до защиты. Только те, что больше засчитанного; в `total`
+            не входят
+          additionalProperties: { type: number }
         labs:
           type: object
           description: >-
@@ -1154,7 +1161,7 @@ components:
           description: Аккаунт на сайте, к которому привязана строка
           oneOf: [{ $ref: "#/components/schemas/PublicUser" }, { type: "null" }]
         me: { type: boolean, description: Строка текущего студента }
-      required: [name, group, total, parts, labs, changedAt, user, me]
+      required: [name, group, total, parts, pending, labs, changedAt, user, me]
 
     GradeLab:
       type: object

@@ -144,6 +144,11 @@ func (s *Syncer) sync(ctx context.Context, src models.GradeSource) (models.Grade
 		rows = MergeRows(rows, partRows)
 		partMaxes[i] = m
 	}
+	for _, one := range append([]models.GradeSource{src}, parts...) {
+		if err := s.readPending(ctx, one, rows, &res); err != nil {
+			return res, fmt.Errorf("предварительные баллы «%s»: %w", one.Label(), err)
+		}
+	}
 
 	if err := s.store.ReplaceGradeRows(ctx, src, rows); err != nil {
 		return res, err
@@ -262,6 +267,46 @@ func (s *Syncer) readSheet(ctx context.Context, src models.GradeSource, res *mod
 		}
 	}
 	return rows, maxes, nil
+}
+
+// readPending fills the pending scores of src's columns that have them (see
+// models.GradePending) from their tabs of src's spreadsheet. A missing tab
+// goes to res.Skipped: the homework may not be published yet.
+func (s *Syncer) readPending(ctx context.Context, src models.GradeSource, rows []models.GradeRow, res *models.GradeSyncResult) error {
+	var cols []models.GradeColumn
+	for _, c := range src.Columns {
+		if c.Pending != nil {
+			cols = append(cols, c)
+		}
+	}
+	if len(cols) == 0 {
+		return nil
+	}
+	tabs, _, err := s.fetcher.Tabs(ctx, src.SpreadsheetID)
+	if err != nil {
+		return fmt.Errorf("список вкладок: %w", err)
+	}
+	gids := make(map[string]string, len(tabs))
+	for _, t := range tabs {
+		gids[t.Name] = t.GID
+	}
+	records := map[string][][]string{}
+	for _, c := range cols {
+		gid, ok := gids[c.Pending.Tab]
+		if !ok {
+			res.Skipped = append(res.Skipped, c.Pending.Tab+" (нет вкладки для предварительных баллов)")
+			continue
+		}
+		rec, ok := records[gid]
+		if !ok {
+			if rec, err = s.fetcher.CSV(ctx, src.SpreadsheetID, gid); err != nil {
+				return fmt.Errorf("вкладка %q: %w", c.Pending.Tab, err)
+			}
+			records[gid] = rec
+		}
+		ApplyPending(rows, c.Key, ParsePending(rec, src, *c.Pending))
+	}
+	return nil
 }
 
 // MergeRows adds the rows of another sheet of the same source. A student

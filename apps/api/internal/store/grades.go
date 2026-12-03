@@ -221,12 +221,16 @@ func (s *Store) ReplaceGradeRows(ctx context.Context, src models.GradeSource, ro
 			if details == nil {
 				details = map[string]models.LabCells{}
 			}
+			pending := r.Pending
+			if pending == nil {
+				pending = map[string]float64{}
+			}
 			batch.Queue(`INSERT INTO grade_rows (source_id, row_key, isu, full_name, group_name, total, parts, details,
-					notified_total, notified_parts, notified_details)
-				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$6,$7,$8)
+					notified_total, notified_parts, notified_details, pending)
+				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$6,$7,$8,$10)
 				ON CONFLICT (source_id, row_key) DO UPDATE SET isu = EXCLUDED.isu, full_name = EXCLUDED.full_name,
 					group_name = EXCLUDED.group_name, total = EXCLUDED.total, parts = EXCLUDED.parts,
-					details = EXCLUDED.details,
+					details = EXCLUDED.details, pending = EXCLUDED.pending,
 					changed_at = CASE WHEN grade_rows.total IS DISTINCT FROM EXCLUDED.total
 						OR jsonb_strip_nulls(grade_rows.parts) <> jsonb_strip_nulls(EXCLUDED.parts)
 						OR grade_rows.details <> EXCLUDED.details
@@ -234,7 +238,7 @@ func (s *Store) ReplaceGradeRows(ctx context.Context, src models.GradeSource, ro
 					notified_total = CASE WHEN $9 THEN EXCLUDED.total ELSE grade_rows.notified_total END,
 					notified_parts = CASE WHEN $9 THEN EXCLUDED.parts ELSE grade_rows.notified_parts END,
 					notified_details = CASE WHEN $9 THEN EXCLUDED.details ELSE grade_rows.notified_details END`,
-				sourceID, r.RowKey, r.ISU, r.FullName, r.Group, r.Total, r.Parts, details, baseline)
+				sourceID, r.RowKey, r.ISU, r.FullName, r.Group, r.Total, r.Parts, details, baseline, pending)
 		}
 		if err := tx.SendBatch(ctx, batch).Close(); err != nil {
 			return wrap(err)
@@ -288,7 +292,7 @@ type RatedRow struct {
 
 // ListGradeRows returns a source's rows, best first.
 func (s *Store) ListGradeRows(ctx context.Context, sourceID int64) ([]RatedRow, error) {
-	return many[RatedRow](ctx, s.db, `SELECT r.source_id, r.row_key, r.isu, r.full_name, r.group_name, r.total, r.parts, r.details, r.changed_at,
+	return many[RatedRow](ctx, s.db, `SELECT r.source_id, r.row_key, r.isu, r.full_name, r.group_name, r.total, r.parts, r.details, r.pending, r.changed_at,
 		u.id AS user_id, `+userNameExpr+` AS user_name, `+userPhotoExpr+` AS user_photo, u.group_name AS user_group
 		FROM grade_rows r LEFT JOIN users u ON u.isu = r.isu AND r.isu <> ''
 		WHERE r.source_id = $1 ORDER BY r.total DESC, r.full_name`, sourceID)
@@ -323,7 +327,7 @@ func (s *Store) ListGradesByISU(ctx context.Context, isu string) ([]MyGradeRow, 
 				count(*) OVER (PARTITION BY r.source_id) AS site_size
 			FROM grade_rows r JOIN users u ON u.isu = r.isu WHERE r.isu <> ''
 		)
-		SELECT k.source_id, k.row_key, k.isu, k.full_name, k.group_name, k.total, k.parts, k.details, k.changed_at,
+		SELECT k.source_id, k.row_key, k.isu, k.full_name, k.group_name, k.total, k.parts, k.details, k.pending, k.changed_at,
 			k.course_rank, k.course_size, k.group_rank, k.group_size,
 			COALESCE(site.site_rank, 0) AS site_rank, COALESCE(site.site_size, 0) AS site_size
 		FROM ranked k JOIN grade_sources g ON g.id = k.source_id

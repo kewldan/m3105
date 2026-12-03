@@ -320,23 +320,23 @@ function GroupsTable({
 }) {
   const top = Math.max(1e-9, ...stats.map((s) => s.mean));
   return (
-    <ol className="divide-y overflow-hidden rounded-xl border bg-card">
+    <ol className="grid grid-cols-[2rem_auto_minmax(0,1fr)_3.5rem] divide-y overflow-hidden rounded-xl border bg-card sm:grid-cols-[2rem_auto_minmax(0,1fr)_16rem_3.5rem]">
       {stats.map((s, i) => (
         <li
           key={s.group}
           className={cn(
-            "flex items-center gap-3 px-3 py-2.5 sm:px-4",
+            "col-span-full grid grid-cols-subgrid items-center gap-3 px-3 py-2.5 sm:px-4",
             s.group === myGroup && "bg-primary/5 font-medium",
           )}
         >
           <span className="w-8 shrink-0 text-center text-sm tabular-nums text-muted-foreground">
             {MEDALS[i] ?? i + 1}
           </span>
-          <span className="flex w-24 shrink-0 items-center gap-1.5 text-sm">
+          <span className="flex items-center gap-1.5 text-sm whitespace-nowrap">
             <GroupBadge group={s.group} />
             {s.group}
           </span>
-          <span className="hidden min-w-0 flex-1 sm:block">
+          <span className="hidden min-w-0 sm:block">
             <span className="block h-1.5 overflow-hidden rounded-full bg-muted">
               <span
                 className="block h-full rounded-full bg-primary/70"
@@ -344,12 +344,12 @@ function GroupsTable({
               />
             </span>
           </span>
-          <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground sm:w-64 sm:flex-none">
+          <span className="min-w-0 truncate text-right text-xs text-muted-foreground">
             медиана {fmtScore(s.median)} · лучший {fmtScore(s.best)} · {s.count}{" "}
             чел.
           </span>
           <span
-            className="w-14 shrink-0 text-right text-sm font-semibold tabular-nums"
+            className="text-right text-sm font-semibold tabular-nums"
             title={`Средний балл из ${fmtScore(max)}`}
           >
             {fmtScore(s.mean)}

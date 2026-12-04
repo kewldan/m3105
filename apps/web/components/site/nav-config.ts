@@ -12,6 +12,7 @@ export const PRIMARY_LINKS: NavLink[] = [
   { href: "/grades", label: "Баллы" },
   { href: "/notes", label: "Конспекты" },
   { href: "/cpp", label: "C++" },
+  { href: "/rbtree", label: "КЧ-деревья" },
 ];
 
 /** Index of the static pages, grouped by category. */

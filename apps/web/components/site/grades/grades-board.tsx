@@ -36,6 +36,11 @@ import { UserAvatar } from "@/components/site/user-avatar";
 import { useUser } from "@/components/site/user-provider";
 import { Button } from "@/components/ui/button";
 import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card";
+import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
@@ -55,6 +60,7 @@ import {
   groupStats,
   histogram,
   labColumns,
+  markFor,
   mean,
   median,
   type RankedEntry,
@@ -99,20 +105,113 @@ function chartDomain(best: number, max: number): number {
   return Math.min(max, Math.ceil((best * 1.05) / step) * step);
 }
 
-/** Distribution of totals with letter thresholds and the student's bar marked. */
-function Distribution({
-  totals,
+// Сколько фамилий показать в карточке столбца, остальные — «и ещё N».
+const BUCKET_NAMES = 6;
+
+/** «D3» or «E3–C4»: marks of the best and the worst in a bucket. */
+function bucketMarks(members: Row[], source: GradeSourceSummary): string {
+  if (source.stream || !members.length) return "";
+  const best = markFor(members[0].total, source.maxTotal, source.passFail);
+  const worst = markFor(
+    members[members.length - 1].total,
+    source.maxTotal,
+    source.passFail,
+  );
+  return best === worst ? best : `${worst}–${best}`;
+}
+
+/** Hover card of one histogram bar: range, share and who is in it. */
+function BucketCard({
+  from,
+  to,
+  members,
+  total,
   mine,
   source,
 }: {
-  totals: number[];
+  from: number;
+  to: number;
+  members: Row[];
+  total: number;
+  mine: boolean;
+  source: GradeSourceSummary;
+}) {
+  const n = members.length;
+  const marks = bucketMarks(members, source);
+  const rest = n - BUCKET_NAMES;
+  return (
+    <div className="space-y-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="font-medium tabular-nums">
+          {fmtScore(from)}–{fmtScore(to)}{" "}
+          <span className="font-normal text-muted-foreground">
+            {plural(Math.round(to), "балл", "балла", "баллов")}
+          </span>
+        </span>
+        {marks ? (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {marks}
+          </span>
+        ) : null}
+      </div>
+      <div className="text-xs text-muted-foreground">
+        {n} {plural(n, "студент", "студента", "студентов")} ·{" "}
+        {total ? Math.round((n / total) * 100) : 0}%{mine ? " · вы здесь" : ""}
+      </div>
+      <ul className="space-y-1">
+        {members.slice(0, BUCKET_NAMES).map((r) => (
+          <li
+            key={r.key}
+            className={cn(
+              "flex items-center gap-2 text-xs",
+              r.me && "font-medium",
+            )}
+          >
+            <UserAvatar
+              name={r.name}
+              photoUrl={r.user?.photoUrl}
+              size="sm"
+              className={cn("size-5", !r.user && "opacity-60")}
+            />
+            <span className="min-w-0 flex-1 truncate">{r.name}</span>
+            <span className="w-9 shrink-0 text-right tabular-nums">
+              {fmtScore(r.total)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {rest > 0 ? (
+        <div className="text-xs text-muted-foreground">и ещё {rest}</div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Distribution of totals with letter thresholds and the student's bar marked. */
+function Distribution({
+  rows,
+  mine,
+  source,
+}: {
+  /** The current scope, best first. */
+  rows: Row[];
   mine: number | null;
   source: GradeSourceSummary;
 }) {
   const buckets = 20;
+  const totals = rows.map((r) => r.total);
   const domain = chartDomain(Math.max(0, ...totals), source.maxTotal);
   const width = domain / buckets;
   const counts = histogram(totals, domain, buckets);
+  const members = useMemo(() => {
+    const out = Array.from({ length: buckets }, () => [] as Row[]);
+    for (const r of rows) {
+      out[Math.min(buckets - 1, Math.max(0, Math.floor(r.total / width)))].push(
+        r,
+      );
+    }
+    return out;
+  }, [rows, width]);
   const top = Math.max(1, ...counts);
   const myBucket =
     mine == null ? -1 : Math.min(buckets - 1, Math.floor(mine / width));
@@ -138,19 +237,54 @@ function Distribution({
         ) : null}
       </div>
       <div className="relative">
-        <div className="flex h-28 items-end gap-0.5" aria-hidden>
-          {counts.map((n, i) => (
-            <div
+        <div className="flex h-28 items-end gap-0.5">
+          {counts.map((n, i) => {
+            const bar = (
+              <span
+                className={cn(
+                  "block w-full rounded-t-sm transition-[height,opacity] duration-500",
+                  i === myBucket ? c.dot : "bg-muted-foreground/25",
+                )}
+                style={{ height: n ? `${Math.max(4, (n / top) * 100)}%` : 0 }}
+              />
+            );
+            if (!n) {
+              return (
+                // biome-ignore lint/suspicious/noArrayIndexKey: buckets are fixed positions.
+                <div key={i} className="flex h-full flex-1 items-end">
+                  {bar}
+                </div>
+              );
+            }
+            return (
               // biome-ignore lint/suspicious/noArrayIndexKey: buckets are fixed positions.
-              key={i}
-              className={cn(
-                "flex-1 rounded-t-sm transition-[height] duration-500",
-                i === myBucket ? c.dot : "bg-muted-foreground/25",
-              )}
-              style={{ height: n ? `${Math.max(4, (n / top) * 100)}%` : 0 }}
-              title={`${fmtScore(i * width)}–${fmtScore((i + 1) * width)}: ${n}`}
-            />
-          ))}
+              <HoverCard key={i}>
+                <HoverCardTrigger
+                  delay={80}
+                  closeDelay={80}
+                  render={
+                    <button
+                      type="button"
+                      aria-label={`${fmtScore(i * width)}–${fmtScore((i + 1) * width)}: ${n} ${plural(n, "студент", "студента", "студентов")}`}
+                    />
+                  }
+                  className="flex h-full flex-1 cursor-default items-end rounded-t-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&>span]:hover:opacity-80 data-[popup-open]:[&>span]:opacity-80"
+                >
+                  {bar}
+                </HoverCardTrigger>
+                <HoverCardContent side="top" className="w-72">
+                  <BucketCard
+                    from={i * width}
+                    to={(i + 1) * width}
+                    members={members[i]}
+                    total={rows.length}
+                    mine={i === myBucket}
+                    source={source}
+                  />
+                </HoverCardContent>
+              </HoverCard>
+            );
+          })}
         </div>
         {/* У суммы нескольких предметов буквенной оценки нет. */}
         {(source.stream ? [] : thresholds(source.passFail))
@@ -702,11 +836,7 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
         />
       </div>
 
-      <Distribution
-        totals={totals}
-        mine={mine?.total ?? null}
-        source={source}
-      />
+      <Distribution rows={scoped} mine={mine?.total ?? null} source={source} />
 
       {labCols.length ? (
         <LabProgress rows={scoped} columns={labCols} source={source} />

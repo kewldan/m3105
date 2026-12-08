@@ -4,6 +4,7 @@ import {
   CrosshairIcon,
   GitCompareArrowsIcon,
   LogInIcon,
+  ScaleIcon,
   SearchIcon,
   SparklesIcon,
   TrophyIcon,
@@ -21,6 +22,7 @@ import {
   quickPicks,
   type Sheet,
 } from "@/components/site/grades/compare-dialog";
+import { FairnessBoard } from "@/components/site/grades/fairness-board";
 import {
   LabProgress,
   PendingTheory,
@@ -71,7 +73,7 @@ import {
 import { subjectColor } from "@/lib/subject-colors";
 import { cn } from "@/lib/utils";
 
-type Scope = "group" | "course" | "site" | "groups" | "plus";
+type Scope = "group" | "course" | "site" | "groups" | "plus" | "fair";
 
 /**
  * A row with its index in the response: names repeat (two «Иванов Иван» in
@@ -638,13 +640,17 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
   const hasPlus = data.rows.some((r) =>
     Object.values(r.labs).some((l) => (l.plus ?? 0) > 0),
   );
+  const groupCount = new Set(data.rows.map((r) => r.group)).size;
+  // Индекс честности сравнивает группы между собой: нужно хотя бы три.
+  const canFair = grouped && !stream && groupCount >= 3;
   const scope: Scope =
     (!grouped && (pickedScope === "group" || pickedScope === "groups")) ||
-    (pickedScope === "plus" && !hasPlus)
+    (pickedScope === "plus" && !hasPlus) ||
+    (pickedScope === "fair" && !canFair)
       ? "course"
       : pickedScope;
   // Списки без своих строк (группы, плюсики) считают статистику по курсу.
-  const listScope = scope === "groups" || scope === "plus";
+  const listScope = scope === "groups" || scope === "plus" || scope === "fair";
 
   const rows = useMemo(
     () => data.rows.map((r, key) => ({ ...r, key })),
@@ -825,8 +831,12 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat
-          label={scope === "groups" ? "Групп" : "Студентов"}
-          value={String(scope === "groups" ? groups.length : scoped.length)}
+          label={scope === "groups" || scope === "fair" ? "Групп" : "Студентов"}
+          value={String(
+            scope === "groups" || scope === "fair"
+              ? groups.length
+              : scoped.length,
+          )}
         />
         <Stat label="Средний балл" value={fmtScore(mean(totals))} />
         <Stat label="Медиана" value={fmtScore(median(totals))} />
@@ -843,8 +853,17 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
       ) : null}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Tabs value={scope} onValueChange={(v) => setScope(v as Scope)}>
-          <TabsList>
+        <Tabs
+          // Шесть вкладок на телефоне не влезают: список прокручивается.
+          className="min-w-0 overflow-x-auto"
+          value={scope}
+          onValueChange={(v) => {
+            setScope(v as Scope);
+            // Поправке на уровень нужны таблицы других предметов.
+            if (v === "fair") loadSheets();
+          }}
+        >
+          <TabsList className="shrink-0">
             {hasGroup ? (
               <TabsTrigger value="group">{myGroup}</TabsTrigger>
             ) : null}
@@ -862,6 +881,12 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
               <TabsTrigger value="plus">
                 <SparklesIcon aria-hidden />
                 Плюсики
+              </TabsTrigger>
+            ) : null}
+            {canFair ? (
+              <TabsTrigger value="fair">
+                <ScaleIcon aria-hidden />
+                Честность
               </TabsTrigger>
             ) : null}
           </TabsList>
@@ -903,6 +928,8 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
 
       {scope === "groups" ? (
         <GroupsTable stats={groups} myGroup={myGroup} max={source.maxTotal} />
+      ) : scope === "fair" ? (
+        <FairnessBoard data={data} sheets={sheets} myGroup={myGroup} />
       ) : scope === "plus" ? (
         <PlusBoard rows={rows} myGroup={myGroup} grouped={grouped} />
       ) : visible.length === 0 ? (

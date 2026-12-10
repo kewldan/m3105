@@ -512,7 +512,6 @@ function MyResult({
   me,
   ranked,
   groupRows,
-  labMax,
   courseRank,
   siteRank,
   siteSize,
@@ -525,8 +524,6 @@ function MyResult({
   ranked: RankedEntry[];
   /** My study group, best first; empty without one. */
   groupRows: RankedEntry[];
-  /** Typical lab maximum, to put score gaps in labs; null without labs. */
-  labMax: number | null;
   courseRank: number;
   siteRank: number;
   siteSize: number;
@@ -602,7 +599,6 @@ function MyResult({
             course={courseStanding}
             group={groupStanding}
             of={grouped ? (source.stream ? "потока" : "курса") : "таблицы"}
-            labMax={labMax}
             color={source.subjectColor}
           />
         ) : null}
@@ -806,9 +802,6 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
           me={mine}
           ranked={course}
           groupRows={group}
-          labMax={
-            labCols.length ? mean(labCols.map((c) => c.max)) || null : null
-          }
           courseRank={course.find((r) => r.me)?.rank ?? 0}
           siteRank={site.find((r) => r.me)?.rank ?? 0}
           siteSize={site.length}

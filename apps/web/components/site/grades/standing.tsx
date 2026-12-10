@@ -12,6 +12,7 @@ import { plural } from "@/lib/format";
 import {
   fmtCount,
   fmtScore,
+  SMALL_GAP,
   type Standing as StandingData,
   type StandingTier,
   sharePercent,
@@ -55,24 +56,12 @@ const TIERS: Record<
   },
 };
 
-/** «12 баллов (≈ одна лаба)»: a gap in points and, if known, in labs. */
-function gap(points: number, labMax: number | null): string {
-  const text = fmtCount(points, "балл", "балла", "баллов");
-  if (!labMax) return text;
-  const labs = points / labMax;
-  if (labs < 0.75) return `${text} — меньше одной лабы`;
-  const n = Math.round(labs);
-  const word =
-    n === 1 ? "одна лаба" : `${n} ${plural(n, "лаба", "лабы", "лаб")}`;
-  return `${text}, это примерно ${word}`;
+/** «12 баллов», «2,78 балла». */
+function gap(points: number): string {
+  return fmtCount(points, "балл", "балла", "баллов");
 }
 
-function explain(
-  mine: number,
-  s: StandingData,
-  of: string,
-  labMax: number | null,
-): string {
+function explain(mine: number, s: StandingData, of: string): string {
   const pct = (n: number) => `${sharePercent(n, s.pool)}%`;
   switch (s.tier) {
     case "top":
@@ -81,23 +70,25 @@ function explain(
         : `Больше вас набрали только ${pct(s.above)} ${of}. Ради рейтинга ботать незачем — просто не сбавляйте.`;
     case "ahead":
       return `Вы обогнали ${pct(s.below)} ${of}${
-        s.upper > mine
-          ? `, до верхней четверти — ${gap(s.upper - mine, labMax)}`
-          : ""
+        s.upper > mine ? `, до верхней четверти — ${gap(s.upper - mine)}` : ""
       }. Запас есть, но расслабляться рано.`;
     case "middle":
       return `Вы в общей массе: на вашем уровне ${pct(s.level)} ${of}, впереди ${pct(s.above)}.${
         s.upper > mine
-          ? ` В верхнюю четверть — ещё ${gap(s.upper - mine, labMax)}.`
+          ? ` В верхнюю четверть — ещё ${gap(s.upper - mine)}.`
           : ""
       }`;
-    case "behind":
-      return `Больше вас набрали ${pct(s.above)} ${of}. До середины — ${gap(Math.max(0, s.median - mine), labMax)}: догнать реально.`;
+    case "behind": {
+      const left = Math.max(0, s.median - mine);
+      return `Больше вас набрали ${pct(s.above)} ${of}. До середины — ${gap(left)}: ${
+        left <= s.max * SMALL_GAP ? "догнать реально" : "придётся поднажать"
+      }.`;
+    }
     case "far":
       if (mine <= 0) {
-        return `Пока ни одного балла, а у ${s.pool} ${plural(s.pool, "человека", "человек", "человек")} ${of} они уже есть. До середины — ${gap(s.median, labMax)}, и чем раньше начать, тем проще.`;
+        return `Пока ни одного балла, а у ${s.pool} ${plural(s.pool, "человека", "человек", "человек")} ${of} они уже есть. До середины — ${gap(s.median)}, и чем раньше начать, тем проще.`;
       }
-      return `Больше вас набрали ${pct(s.above)} ${of}. До середины — ${gap(Math.max(0, s.median - mine), labMax)}, и чем раньше начать, тем проще.`;
+      return `Больше вас набрали ${pct(s.above)} ${of}. До середины — ${gap(Math.max(0, s.median - mine))}, и чем раньше начать, тем проще.`;
   }
 }
 
@@ -127,7 +118,6 @@ export function Standing({
   course,
   group,
   of,
-  labMax,
   color,
 }: {
   mine: number;
@@ -135,8 +125,6 @@ export function Standing({
   group: StandingData | null;
   /** The whole list in the genitive: «курса», «потока», «таблицы». */
   of: string;
-  /** Typical lab maximum, to put a gap in labs; null without labs. */
-  labMax: number | null;
   color: GradeSourceSummary["subjectColor"];
 }) {
   const t = TIERS[course.tier];
@@ -183,7 +171,7 @@ export function Standing({
           </span>
         </div>
       </div>
-      <p className="text-sm text-pretty">{explain(mine, course, of, labMax)}</p>
+      <p className="text-sm text-pretty">{explain(mine, course, of)}</p>
       <div>
         <div
           className="flex h-2 gap-0.5 overflow-hidden rounded-full"
@@ -211,7 +199,7 @@ export function Standing({
             </span>
           ))}
           {course.idle ? (
-            <span title="Ничего не сдали — в сравнении не участвуют">
+            <span title="Пока без баллов — в сравнении не участвуют">
               {fmtScore(course.idle)} с нулём не в счёт
             </span>
           ) : null}

@@ -415,6 +415,8 @@ export type Standing = {
   /** Median and upper quartile of the pool. */
   median: number;
   upper: number;
+  /** The sheet's maximum, to judge gaps against. */
+  max: number;
   tier: StandingTier;
 };
 
@@ -425,6 +427,9 @@ export const STANDING_MIN_POOL = 5;
 
 /** How close counts as «the same level»: 2,5% of the maximum. */
 const LEVEL_TOLERANCE = 0.025;
+
+/** A gap to the middle up to this share of the maximum is easy to close. */
+export const SMALL_GAP = 0.1;
 
 export function standing(
   mine: number,
@@ -445,14 +450,25 @@ export function standing(
     median: quantile(pool, 0.5),
     upper: quantile(pool, 0.75),
   };
-  return { ...s, tier: standingTier(s.above / s.pool, s.below / s.pool) };
+  // В плотной таблице нижние 20% бывают в паре баллов от середины:
+  // «сильно отстаёте» — только когда и разрыв заметный.
+  const farGap = s.median - mine > max * SMALL_GAP;
+  return {
+    ...s,
+    max,
+    tier: standingTier(s.above / s.pool, s.below / s.pool, farGap),
+  };
 }
 
-function standingTier(above: number, below: number): StandingTier {
+function standingTier(
+  above: number,
+  below: number,
+  farGap: boolean,
+): StandingTier {
   if (above <= 0.1) return "top";
   if (below >= 0.5) return "ahead";
   if (above < 0.5) return "middle";
-  if (above < 0.8) return "behind";
+  if (above < 0.8 || !farGap) return "behind";
   return "far";
 }
 

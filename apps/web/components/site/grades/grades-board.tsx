@@ -32,6 +32,7 @@ import { LabStrip } from "@/components/site/grades/lab-strip";
 import { LetterChip } from "@/components/site/grades/letter-chip";
 import { PartBars } from "@/components/site/grades/part-bars";
 import { ScoreRing } from "@/components/site/grades/score-ring";
+import { Standing } from "@/components/site/grades/standing";
 import { GroupBadge } from "@/components/site/group-badge";
 import { SubjectIcon } from "@/components/site/subject-icon";
 import { UserAvatar } from "@/components/site/user-avatar";
@@ -67,6 +68,7 @@ import {
   median,
   type RankedEntry,
   rank,
+  standing,
   thresholds,
   toNextLetter,
 } from "@/lib/grades";
@@ -509,7 +511,8 @@ function GroupsTable({
 function MyResult({
   me,
   ranked,
-  groupSize,
+  groupRows,
+  labMax,
   courseRank,
   siteRank,
   siteSize,
@@ -520,7 +523,10 @@ function MyResult({
 }: {
   me: RankedEntry;
   ranked: RankedEntry[];
-  groupSize: number;
+  /** My study group, best first; empty without one. */
+  groupRows: RankedEntry[];
+  /** Typical lab maximum, to put score gaps in labs; null without labs. */
+  labMax: number | null;
   courseRank: number;
   siteRank: number;
   siteSize: number;
@@ -533,7 +539,7 @@ function MyResult({
 }) {
   const places = grouped
     ? [
-        { label: "в группе", rank: me.rank, size: groupSize },
+        { label: "в группе", rank: me.rank, size: groupRows.length },
         { label: courseWord, rank: courseRank, size: ranked.length },
         { label: "на сайте", rank: siteRank, size: siteSize },
       ]
@@ -544,6 +550,12 @@ function MyResult({
   const next = toNextLetter(me.total, source.maxTotal, source.passFail);
   // Курс отсортирован по убыванию: с конца первый, кто выше, — ближайший.
   const nearestAhead = [...ranked].reverse().find((r) => r.total > me.total);
+  const others = (rows: RankedEntry[]) =>
+    rows.filter((r) => !r.me).map((r) => r.total);
+  const courseStanding = standing(me.total, others(ranked), source.maxTotal);
+  const groupStanding = grouped
+    ? standing(me.total, others(groupRows), source.maxTotal)
+    : null;
   return (
     <section className="flex flex-col gap-5 rounded-2xl border bg-card p-5 sm:flex-row sm:items-center">
       <ScoreRing
@@ -584,6 +596,16 @@ function MyResult({
             </div>
           ))}
         </dl>
+        {courseStanding ? (
+          <Standing
+            mine={me.total}
+            course={courseStanding}
+            group={groupStanding}
+            of={grouped ? (source.stream ? "потока" : "курса") : "таблицы"}
+            labMax={labMax}
+            color={source.subjectColor}
+          />
+        ) : null}
         <p className="text-sm text-muted-foreground text-pretty">
           {source.stream
             ? ""
@@ -783,7 +805,10 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
         <MyResult
           me={mine}
           ranked={course}
-          groupSize={group.length}
+          groupRows={group}
+          labMax={
+            labCols.length ? mean(labCols.map((c) => c.max)) || null : null
+          }
           courseRank={course.find((r) => r.me)?.rank ?? 0}
           siteRank={site.find((r) => r.me)?.rank ?? 0}
           siteSize={site.length}

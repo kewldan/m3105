@@ -387,3 +387,77 @@ export function findStudent<T extends GradeEntry>(
   // Тёзки в одной группе: лучше не сравнивать, чем сравнить не с тем.
   return byName.length === 1 ? byName[0] : null;
 }
+
+/** Value at quantile `q` (0–1) of ascending `sorted`, interpolated. */
+export function quantile(sorted: number[], q: number): number {
+  if (sorted.length === 0) return 0;
+  const pos = (sorted.length - 1) * q;
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+}
+
+/**
+ * Where a score stands among the others. Totals cluster by the number of labs
+ * done, so a place alone misleads (200th of 445 can be one point from the
+ * middle): the others are split by score into clearly below, about the same
+ * and clearly above. Zero totals are left out: they are people who never
+ * showed up, not the competition.
+ */
+export type Standing = {
+  /** Others with a non-zero total. */
+  pool: number;
+  /** Others with zero, left out of the pool. */
+  idle: number;
+  below: number;
+  level: number;
+  above: number;
+  /** Median and upper quartile of the pool. */
+  median: number;
+  upper: number;
+  tier: StandingTier;
+};
+
+export type StandingTier = "top" | "ahead" | "middle" | "behind" | "far";
+
+/** Below this many others the split says nothing. */
+export const STANDING_MIN_POOL = 5;
+
+/** How close counts as «the same level»: 2,5% of the maximum. */
+const LEVEL_TOLERANCE = 0.025;
+
+export function standing(
+  mine: number,
+  others: number[],
+  max: number,
+): Standing | null {
+  const pool = others.filter((t) => t > 0).sort((a, b) => a - b);
+  if (pool.length < STANDING_MIN_POOL) return null;
+  const tol = max * LEVEL_TOLERANCE;
+  const below = pool.filter((t) => t < mine - tol).length;
+  const above = pool.filter((t) => t > mine + tol).length;
+  const s = {
+    pool: pool.length,
+    idle: others.length - pool.length,
+    below,
+    level: pool.length - below - above,
+    above,
+    median: quantile(pool, 0.5),
+    upper: quantile(pool, 0.75),
+  };
+  return { ...s, tier: standingTier(s.above / s.pool, s.below / s.pool) };
+}
+
+function standingTier(above: number, below: number): StandingTier {
+  if (above <= 0.1) return "top";
+  if (below >= 0.5) return "ahead";
+  if (above < 0.5) return "middle";
+  if (above < 0.8) return "behind";
+  return "far";
+}
+
+/** Share as a whole percent, «0%» only for a true zero. */
+export function sharePercent(part: number, whole: number): number {
+  if (whole <= 0 || part <= 0) return 0;
+  return Math.max(1, Math.round((part / whole) * 100));
+}

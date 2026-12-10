@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { EmptyState } from "@/components/site/empty-state";
@@ -23,6 +23,7 @@ import {
   type Sheet,
 } from "@/components/site/grades/compare-dialog";
 import { FairnessBoard } from "@/components/site/grades/fairness-board";
+import { Insight } from "@/components/site/grades/insight";
 import {
   LabProgress,
   PendingTheory,
@@ -32,7 +33,6 @@ import { LabStrip } from "@/components/site/grades/lab-strip";
 import { LetterChip } from "@/components/site/grades/letter-chip";
 import { PartBars } from "@/components/site/grades/part-bars";
 import { ScoreRing } from "@/components/site/grades/score-ring";
-import { Standing } from "@/components/site/grades/standing";
 import { GroupBadge } from "@/components/site/group-badge";
 import { SubjectIcon } from "@/components/site/subject-icon";
 import { UserAvatar } from "@/components/site/user-avatar";
@@ -68,10 +68,10 @@ import {
   median,
   type RankedEntry,
   rank,
-  standing,
   thresholds,
   toNextLetter,
 } from "@/lib/grades";
+import { buildInsight } from "@/lib/grades-insight";
 import { subjectColor } from "@/lib/subject-colors";
 import { cn } from "@/lib/utils";
 
@@ -507,6 +507,44 @@ function GroupsTable({
   );
 }
 
+/**
+ * Horizontal scroller without a scrollbar: six tabs do not fit on a phone.
+ * Edges fade where there is more to scroll, so a cut tab reads as «there is
+ * more», not as a glitch.
+ */
+function ScrollFade({ children }: { children: React.ReactNode }) {
+  const [edges, setEdges] = useState({ left: false, right: false });
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () =>
+      setEdges({
+        left: el.scrollLeft > 1,
+        right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
+      });
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, []);
+  const fade = 28;
+  const mask = `linear-gradient(to right, ${edges.left ? "transparent" : "black"}, black ${fade}px, black calc(100% - ${fade}px), ${edges.right ? "transparent" : "black"})`;
+  return (
+    <div
+      ref={ref}
+      className="no-scrollbar min-w-0 overflow-x-auto"
+      style={{ maskImage: mask, WebkitMaskImage: mask }}
+    >
+      {children}
+    </div>
+  );
+}
+
 /** My place card above the rating, computed from the loaded rows. */
 function MyResult({
   me,
@@ -547,24 +585,24 @@ function MyResult({
   const next = toNextLetter(me.total, source.maxTotal, source.passFail);
   // Курс отсортирован по убыванию: с конца первый, кто выше, — ближайший.
   const nearestAhead = [...ranked].reverse().find((r) => r.total > me.total);
-  const others = (rows: RankedEntry[]) =>
-    rows.filter((r) => !r.me).map((r) => r.total);
-  const courseStanding = standing(me.total, others(ranked), source.maxTotal);
-  const groupStanding = grouped
-    ? standing(me.total, others(groupRows), source.maxTotal)
-    : null;
+  const insight = buildInsight({
+    me,
+    course: ranked,
+    group: groupRows,
+    source,
+    grouped,
+  });
   return (
-    <section className="flex flex-col gap-5 rounded-2xl border bg-card p-5 sm:flex-row sm:items-center">
-      <ScoreRing
-        total={me.total}
-        max={source.maxTotal}
-        color={source.subjectColor}
-        size={112}
-        className="self-center"
-      />
-      <div className="min-w-0 flex-1 space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-semibold">Ваш результат</h2>
+    <section className="rounded-2xl border bg-card p-5 sm:p-6">
+      <div className="flex flex-col gap-5 md:flex-row md:items-start md:gap-8">
+        {/* На телефоне оценка сверху, на ПК — справа, рядом с разбором. */}
+        <aside className="flex flex-col items-center gap-2.5 md:order-last md:w-44 md:pt-1">
+          <ScoreRing
+            total={me.total}
+            max={source.maxTotal}
+            color={source.subjectColor}
+            size={136}
+          />
           {source.stream ? null : (
             <LetterChip
               total={me.total}
@@ -572,62 +610,65 @@ function MyResult({
               passFail={source.passFail}
             />
           )}
-        </div>
-        <dl
-          className={cn(
-            "grid gap-2 text-center sm:max-w-md",
-            grouped ? "grid-cols-3" : "grid-cols-2",
+        </aside>
+        <div className="min-w-0 flex-1 space-y-4">
+          <h2 className="text-lg font-semibold">Ваш результат</h2>
+          <dl
+            className={cn(
+              "grid gap-2 text-center",
+              grouped ? "grid-cols-3" : "grid-cols-2",
+            )}
+          >
+            {places.map((p) => (
+              <div key={p.label} className="rounded-xl bg-muted/60 px-2 py-2">
+                <dt className="text-[11px] text-muted-foreground">{p.label}</dt>
+                <dd className="text-lg font-semibold tabular-nums">
+                  {MEDALS[p.rank - 1] ?? ""}
+                  {p.rank || "—"}
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {" "}
+                    / {p.size}
+                  </span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {insight ? (
+            <Insight
+              insight={insight}
+              sourceId={source.id}
+              color={source.subjectColor}
+            />
+          ) : (
+            <>
+              {/* Сравнивать не с кем: в таблице меньше пяти человек с баллами. */}
+              <p className="text-sm text-muted-foreground text-pretty">
+                {source.stream
+                  ? ""
+                  : next
+                    ? `До ${next.letter} не хватает ${fmtScore(next.points)}. `
+                    : source.passFail
+                      ? "Зачёт уже набран. "
+                      : "Это уже A — дальше только удержать. "}
+                {nearestAhead
+                  ? `Чтобы подняться ${grouped ? courseWord : "в таблице"}, нужно ещё ${fmtScore(nearestAhead.total - me.total)}.`
+                  : ""}
+              </p>
+              <PendingTheory
+                labs={me.labs}
+                total={me.total}
+                max={source.maxTotal}
+                passFail={source.passFail}
+              />
+            </>
           )}
-        >
-          {places.map((p) => (
-            <div key={p.label} className="rounded-xl bg-muted/60 px-2 py-2">
-              <dt className="text-[11px] text-muted-foreground">{p.label}</dt>
-              <dd className="text-lg font-semibold tabular-nums">
-                {MEDALS[p.rank - 1] ?? ""}
-                {p.rank || "—"}
-                <span className="text-xs font-normal text-muted-foreground">
-                  {" "}
-                  / {p.size}
-                </span>
-              </dd>
-            </div>
-          ))}
-        </dl>
-        {courseStanding ? (
-          <Standing
-            mine={me.total}
-            course={courseStanding}
-            group={groupStanding}
-            of={grouped ? (source.stream ? "потока" : "курса") : "таблицы"}
-            color={source.subjectColor}
-          />
-        ) : null}
-        <p className="text-sm text-muted-foreground text-pretty">
-          {source.stream
-            ? ""
-            : next
-              ? `До ${next.letter} не хватает ${fmtScore(next.points)}. `
-              : source.passFail
-                ? "Зачёт уже набран. "
-                : "Это уже A — дальше только удержать. "}
-          {nearestAhead
-            ? `Чтобы подняться ${grouped ? courseWord : "в таблице"}, нужно ещё ${fmtScore(nearestAhead.total - me.total)}.`
-            : courseRank === 1
-              ? `Вы первый ${grouped ? courseWord : "в таблице"}.`
-              : ""}
-        </p>
-        <PendingTheory
-          labs={me.labs}
-          total={me.total}
-          max={source.maxTotal}
-          passFail={source.passFail}
-        />
-        {ranked.length > 1 ? (
-          <Button variant="outline" size="sm" onClick={onCompare}>
-            <GitCompareArrowsIcon data-icon="inline-start" />
-            Сравнить с другими
-          </Button>
-        ) : null}
+          {ranked.length > 1 ? (
+            <Button variant="outline" size="sm" onClick={onCompare}>
+              <GitCompareArrowsIcon data-icon="inline-start" />
+              Сравнить с другими
+            </Button>
+          ) : null}
+        </div>
       </div>
     </section>
   );
@@ -871,44 +912,44 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
       ) : null}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Tabs
-          // Шесть вкладок на телефоне не влезают: список прокручивается.
-          className="min-w-0 overflow-x-auto"
-          value={scope}
-          onValueChange={(v) => {
-            setScope(v as Scope);
-            // Поправке на уровень нужны таблицы других предметов.
-            if (v === "fair") loadSheets();
-          }}
-        >
-          <TabsList className="shrink-0">
-            {hasGroup ? (
-              <TabsTrigger value="group">{myGroup}</TabsTrigger>
-            ) : null}
-            <TabsTrigger value="course">
-              {stream ? `${stream} поток` : grouped ? "Курс" : "Вся таблица"}
-            </TabsTrigger>
-            <TabsTrigger value="site">На сайте</TabsTrigger>
-            {grouped ? (
-              <TabsTrigger value="groups">
-                <UsersIcon aria-hidden />
-                Группы
+        <ScrollFade>
+          <Tabs
+            value={scope}
+            onValueChange={(v) => {
+              setScope(v as Scope);
+              // Поправке на уровень нужны таблицы других предметов.
+              if (v === "fair") loadSheets();
+            }}
+          >
+            <TabsList className="shrink-0">
+              {hasGroup ? (
+                <TabsTrigger value="group">{myGroup}</TabsTrigger>
+              ) : null}
+              <TabsTrigger value="course">
+                {stream ? `${stream} поток` : grouped ? "Курс" : "Вся таблица"}
               </TabsTrigger>
-            ) : null}
-            {hasPlus ? (
-              <TabsTrigger value="plus">
-                <SparklesIcon aria-hidden />
-                Плюсики
-              </TabsTrigger>
-            ) : null}
-            {canFair ? (
-              <TabsTrigger value="fair">
-                <ScaleIcon aria-hidden />
-                Честность
-              </TabsTrigger>
-            ) : null}
-          </TabsList>
-        </Tabs>
+              <TabsTrigger value="site">На сайте</TabsTrigger>
+              {grouped ? (
+                <TabsTrigger value="groups">
+                  <UsersIcon aria-hidden />
+                  Группы
+                </TabsTrigger>
+              ) : null}
+              {hasPlus ? (
+                <TabsTrigger value="plus">
+                  <SparklesIcon aria-hidden />
+                  Плюсики
+                </TabsTrigger>
+              ) : null}
+              {canFair ? (
+                <TabsTrigger value="fair">
+                  <ScaleIcon aria-hidden />
+                  Честность
+                </TabsTrigger>
+              ) : null}
+            </TabsList>
+          </Tabs>
+        </ScrollFade>
         <div className="flex items-center gap-2">
           {loading ? <Spinner /> : null}
           {mine && searchable && scoped.some((r) => r.me) ? (

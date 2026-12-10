@@ -1,0 +1,215 @@
+/*
+ * «Разбор» в карточке результата: переливающаяся рамка, пока текст
+ * «пишется», мерцающая строка «думает…», слова проявляются из размытия.
+ */
+@property --insight-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.insight-frame,
+.insight-glow {
+  background: conic-gradient(
+    from var(--insight-angle),
+    oklch(0.68 0.2 290),
+    oklch(0.74 0.15 230),
+    oklch(0.78 0.16 165),
+    oklch(0.82 0.14 85 / 0.8),
+    oklch(0.68 0.2 290)
+  );
+}
+
+/* Рамка переливается всегда: в покое медленно, пока «пишет» — быстрее. */
+.insight-frame,
+.insight-glow {
+  animation: insight-spin 6s linear infinite;
+}
+
+.insight-frame {
+  opacity: 0.7;
+  transition: opacity 0.8s;
+}
+
+.insight-glow {
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  filter: blur(18px);
+  opacity: 0.1;
+  transition: opacity 0.8s;
+  pointer-events: none;
+}
+
+.insight-root[data-live="true"] .insight-frame {
+  opacity: 1;
+}
+
+.insight-root[data-live="true"] .insight-frame,
+.insight-root[data-live="true"] .insight-glow {
+  animation-duration: 2.4s;
+}
+
+.insight-root[data-live="true"] .insight-glow {
+  opacity: 0.28;
+}
+
+@keyframes insight-spin {
+  to {
+    --insight-angle: 360deg;
+  }
+}
+
+.insight-label {
+  background: linear-gradient(
+    90deg,
+    oklch(0.68 0.2 295),
+    oklch(0.7 0.15 235),
+    oklch(0.74 0.15 165)
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+.insight-mark {
+  overflow: visible;
+  filter: drop-shadow(0 0 6px oklch(0.7 0.2 290 / 0.35));
+}
+
+.insight-mark-main,
+.insight-mark-small {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.insight-root[data-live="true"] .insight-mark-main {
+  animation: insight-breathe 1.8s ease-in-out infinite;
+}
+
+.insight-root[data-live="true"] .insight-mark-small {
+  animation: insight-twinkle 1.2s ease-in-out infinite;
+}
+
+@keyframes insight-breathe {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(45deg) scale(0.86);
+  }
+}
+
+@keyframes insight-twinkle {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.4);
+    opacity: 0.35;
+  }
+}
+
+.insight-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--muted-foreground) 25%,
+    var(--foreground) 50%,
+    var(--muted-foreground) 75%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: insight-shimmer 1.5s linear infinite;
+}
+
+@keyframes insight-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.insight-skeleton {
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--muted-foreground) 14%, transparent) 25%,
+    color-mix(in oklch, var(--muted-foreground) 32%, transparent) 50%,
+    color-mix(in oklch, var(--muted-foreground) 14%, transparent) 75%
+  );
+  background-size: 200% 100%;
+  animation: insight-shimmer 1.5s linear infinite;
+}
+
+.insight-word {
+  animation: insight-word 0.45s ease-out both;
+}
+
+@keyframes insight-word {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+.insight-caret {
+  display: inline-block;
+  width: 0.55ch;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -0.17em;
+  border-radius: 2px;
+  background: linear-gradient(oklch(0.68 0.2 290), oklch(0.74 0.16 165));
+  animation: insight-blink 0.9s steps(2, jump-none) infinite;
+}
+
+@keyframes insight-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.insight-rise {
+  animation: insight-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes insight-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+.insight-grow {
+  transform-origin: left;
+  animation: insight-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes insight-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .insight-root * {
+    animation: none !important;
+  }
+}

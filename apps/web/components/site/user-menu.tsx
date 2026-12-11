@@ -11,6 +11,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { GuestHint } from "@/components/site/auth/guest-hint";
 import { UserAvatar } from "@/components/site/user-avatar";
 import { useUser } from "@/components/site/user-provider";
 import { Button } from "@/components/ui/button";
@@ -38,16 +39,23 @@ export function UserMenu({ className }: { className?: string }) {
   const router = useRouter();
 
   if (!me) {
-    return (
+    const href = loginHref(pathname);
+    const button = (
       <Button
         variant="outline"
         size="sm"
         className={cn("gap-1.5", className)}
-        render={<Link href={loginHref(pathname)} />}
+        render={<Link href={href} />}
       >
         <LogInIcon className="size-4" aria-hidden />
         <span>Войти</span>
       </Button>
+    );
+    // На странице входа подсказка про вход ни к чему.
+    return pathname === "/login" ? (
+      button
+    ) : (
+      <GuestHint href={href}>{button}</GuestHint>
     );
   }
 

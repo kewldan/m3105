@@ -49,6 +49,30 @@ func FillFromCourse(rows []models.GradeRow, students []models.Student) {
 	}
 }
 
+// FillGroups gives rows whose group the sheet does not tell the group of
+// their student in the course list, found by the ISU number: a lone
+// «Ведомость» tab with no group column, no section rows and no group code in
+// the spreadsheet title leaves the tab name where the group should be. Rows
+// whose group already is a group code, and students the list does not have,
+// stay as they are.
+func FillGroups(rows []models.GradeRow, students []models.Student) {
+	var groups map[string]string
+	for i, r := range rows {
+		if r.ISU == "" || groupRowRe.MatchString(r.Group) {
+			continue
+		}
+		if groups == nil {
+			groups = make(map[string]string, len(students))
+			for _, st := range students {
+				groups[st.ISU] = models.NormalizeGroup(st.GroupName)
+			}
+		}
+		if g := groups[r.ISU]; g != "" {
+			rows[i].Group = g
+		}
+	}
+}
+
 // nameMatches compares «седых в. а.» with «седых виктория алексеевна»: the
 // surname whole, the rest whole or by the initial.
 func nameMatches(sheet, full []string) bool {

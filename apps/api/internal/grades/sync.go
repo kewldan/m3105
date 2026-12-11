@@ -223,10 +223,15 @@ func (s *Syncer) readSheet(ctx context.Context, src models.GradeSource, res *mod
 	}
 	wg.Wait()
 
-	// Без столбца ИСУ номер и полное имя берутся из списка курса.
+	// Без столбца ИСУ номер и полное имя берутся из списка курса. Оттуда же —
+	// группа, когда таблица её не называет (одна вкладка «Ведомость» без
+	// столбца группы): по номеру ИСУ. Столбец группы оставляем как есть — в
+	// нём бывают не учебные группы (языковые по английскому).
 	var students []models.Student
 	for i := range results {
-		if !slices.ContainsFunc(results[i].rows, func(r models.GradeRow) bool { return r.ISU == "" }) {
+		if !slices.ContainsFunc(results[i].rows, func(r models.GradeRow) bool {
+			return r.ISU == "" || (src.GroupColumn == "" && !groupRowRe.MatchString(r.Group))
+		}) {
 			continue
 		}
 		if students == nil {
@@ -235,6 +240,9 @@ func (s *Syncer) readSheet(ctx context.Context, src models.GradeSource, res *mod
 			}
 		}
 		FillFromCourse(results[i].rows, students)
+		if src.GroupColumn == "" {
+			FillGroups(results[i].rows, students)
+		}
 	}
 
 	var rows []models.GradeRow

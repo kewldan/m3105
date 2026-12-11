@@ -76,3 +76,43 @@ func TestTabGroup(t *testing.T) {
 		t.Errorf("title: %q", got)
 	}
 }
+
+// Ведомость контрольных одной группы: вкладка «Ведомость», в названии таблицы
+// группы нет, заголовок в две строки, «Задача 1» повторяется в каждой
+// контрольной, числа с запятой без дробной части («4,»).
+const statementSheet = "КОНТРОЛЬНЫЕ РАБОТЫ · АЛГЕБРА · ПОТОК 93288,,,,,,,,\n" +
+	"№,Таб. номер,Ф. И. О. студента,КОНТРОЛЬНАЯ № 1,,КОНТРОЛЬНАЯ № 2,,ИТОГИ,,\n" +
+	",,,Задача 1,Задача 2,Задача 1,Задача 2,КР № 1,КР № 2,Всего\n" +
+	"1,100001,Морозов Андрей Ильич,,,,,,,\n" +
+	"2,100002,Невский Егор Дмитриевич,\"4,\",\"0,5\",\"3,\",\"0,\",\"4,5\",\"3,\",\"7,5\"\n" +
+	"3,100009,Седых Виктория Алексеевна,\"4,\",\"4,\",,,\"8,\",,\"8,\"\n"
+
+func TestFillGroups(t *testing.T) {
+	src := models.GradeSource{NameColumn: "Ф. И. О. студента", IDColumn: "Таб. номер", TotalColumn: "Всего",
+		Columns: []models.GradeColumn{{Key: "kr1", Header: "КР № 1"}, {Key: "kr2", Header: "КР № 2"}}}
+	group := TabGroup("Ведомость", ParseTitle("<title>Таблица Алгебра - Google Drive</title>"))
+	rows, err := ParseTab(records(t, statementSheet), src, group)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 3 {
+		t.Fatalf("rows: %+v", rows)
+	}
+	if n := rows[1]; n.Total != 7.5 || *n.Parts["kr1"] != 4.5 || *n.Parts["kr2"] != 3 {
+		t.Errorf("row: %+v", n)
+	}
+	if m := rows[0]; m.Total != 0 || m.Parts["kr1"] != nil {
+		t.Errorf("пустая строка — без баллов: %+v", m)
+	}
+	// У третьей строки группа уже есть (например, из строки-разделителя).
+	rows[2].Group = "М3104"
+	FillGroups(rows, []models.Student{
+		{ISU: "100001", GroupName: "M3106"},
+		{ISU: "100009", GroupName: "М3106"},
+	})
+	for i, want := range []string{"М3106", "ВЕДОМОСТЬ", "М3104"} {
+		if rows[i].Group != want {
+			t.Errorf("группа %d: %q, нужна %q", i, rows[i].Group, want)
+		}
+	}
+}

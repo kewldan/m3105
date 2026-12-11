@@ -116,12 +116,8 @@ func (h *Handler) getGrades(w http.ResponseWriter, r *http.Request) {
 	for i, s := range sources {
 		resp.Sources[i] = s.Summary()
 	}
-	// Сводный рейтинг потока — последней вкладкой и только студентам этого потока.
-	board, err := h.viewerStreamBoard(ctx, user, sources)
-	if err != nil {
-		httpx.Fail(w, err)
-		return
-	}
+	// Рейтинг курса по всем предметам — последней вкладкой.
+	board := newCourseBoard(sources)
 	if board != nil {
 		resp.Sources = append(resp.Sources, board.summary)
 	}

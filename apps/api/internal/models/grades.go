@@ -19,8 +19,8 @@ type GradeColumn struct {
 	Header string `json:"header"`
 	// Max is the most the part can give; 0 when unknown.
 	Max float64 `json:"max"`
-	// SourceID is set only on a stream rating's columns: the subject's source
-	// whose total the column is. Never stored.
+	// SourceID is set only on the course rating's columns: the subject's
+	// source whose total the column is. Never stored.
 	SourceID int64 `json:"sourceId,omitempty"`
 	// Pending is where the column's score waits before the teacher counts it.
 	Pending *GradePending `json:"pending,omitempty"`
@@ -229,6 +229,8 @@ type GradeEntry struct {
 	Total     float64             `json:"total"`
 	Parts     map[string]*float64 `json:"parts"`
 	ChangedAt time.Time           `json:"changedAt"`
+	// Stream is the group's stream, only in the course rating; 0 — unknown.
+	Stream int `json:"stream,omitempty"`
 	// Pending are graded scores the teacher has not counted yet, by part key.
 	Pending map[string]float64 `json:"pending"`
 	// Labs is the state of each lab block by part key; empty without a scheme.
@@ -253,9 +255,9 @@ type GradeSourceSummary struct {
 	MembersOnly bool `json:"membersOnly"`
 	// PassFail: no letter grades, 60% of the maximum is a pass.
 	PassFail bool `json:"passFail"`
-	// Stream is set on a stream's combined rating: the sum of totals over
-	// several subjects, shown only to that stream's students.
-	Stream int `json:"stream,omitempty"`
+	// Combined is set on the course rating: the sum of totals over every
+	// subject, a column per subject.
+	Combined bool `json:"combined,omitempty"`
 }
 
 // Summary strips admin-only settings.

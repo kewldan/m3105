@@ -323,6 +323,7 @@ export function buildInsight({
   group,
   source,
   grouped,
+  stream,
 }: {
   me: GradeEntry;
   /** Every row of the sheet, me included. */
@@ -332,6 +333,8 @@ export function buildInsight({
   source: GradeSourceSummary;
   /** False for one group's sheet: the course is the sheet. */
   grouped: boolean;
+  /** The course rating cut to one stream: `course` is that stream. */
+  stream?: number;
 }): Insight | null {
   const max = source.maxTotal;
   const others = course.filter((r) => !r.me);
@@ -351,13 +354,9 @@ export function buildInsight({
 
   const signature = signatureOf(source.id, me);
   const pick = generator(hash(signature));
-  const of = grouped ? (source.stream ? "потока" : "курса") : "таблицы";
-  const where = grouped
-    ? source.stream
-      ? "в потоке"
-      : "на курсе"
-    : "в таблице";
-  const whole = source.stream ? "поток" : "курс";
+  const of = grouped ? (stream ? "потока" : "курса") : "таблицы";
+  const where = grouped ? (stream ? "в потоке" : "на курсе") : "в таблице";
+  const whole = stream ? "поток" : "курс";
 
   const mine = me.total;
   const pct = (n: number) => `${sharePercent(n, s.pool)}%`;
@@ -462,7 +461,7 @@ export function buildInsight({
 
   // Второй абзац: ближайшие ступеньки.
   const steps: string[] = [];
-  if (!source.stream) {
+  if (!source.combined) {
     const next = toNextLetter(mine, max, source.passFail);
     // До оценки в середине семестра далеко почти всем: только когда близко.
     if (next && next.points <= max * 0.15) {

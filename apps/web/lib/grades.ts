@@ -3,6 +3,7 @@ import type {
   GradeEntry,
   GradeLabs,
   GradeParts,
+  GradesResponse,
 } from "@/lib/api/types";
 import { plural } from "@/lib/format";
 
@@ -476,4 +477,64 @@ function standingTier(
 export function sharePercent(part: number, whole: number): number {
   if (whole <= 0 || part <= 0) return 0;
   return Math.max(1, Math.round((part / whole) * 100));
+}
+
+/** What the course rating counts: subjects switched off and one stream (0 — all). */
+export type CourseFilter = { off: string[]; stream: number };
+
+/** Subjects that are off until the student turns them on: pass-fail ones. */
+export function defaultCourseFilter(data: GradesResponse): CourseFilter {
+  const passFail = new Set(
+    data.sources.filter((s) => s.passFail).map((s) => s.id),
+  );
+  const off = (data.source?.columns ?? [])
+    .filter((c) => c.sourceId != null && passFail.has(c.sourceId))
+    .map((c) => c.key);
+  // Выключить все предметы нельзя: тогда считать нечего.
+  return {
+    off: off.length < (data.source?.columns.length ?? 0) ? off : [],
+    stream: 0,
+  };
+}
+
+/** Streams found in the course rating, ascending; unknown ones are left out. */
+export function courseStreams(rows: GradeEntry[]): number[] {
+  return [...new Set(rows.map((r) => r.stream ?? 0))]
+    .filter((s) => s > 0)
+    .sort((a, b) => a - b);
+}
+
+/**
+ * The course rating as the filter sees it: totals over the subjects that are
+ * on, only the chosen stream, and nobody without a single counted subject.
+ * Any other sheet comes back as it is.
+ */
+export function applyCourseFilter(
+  data: GradesResponse,
+  filter: CourseFilter,
+): GradesResponse {
+  const source = data.source;
+  if (!source?.combined) return data;
+  const off = new Set(filter.off);
+  const columns = source.columns.filter((c) => !off.has(c.key));
+  if (!columns.length) return data;
+  const rows = data.rows
+    .filter((r) => !filter.stream || r.stream === filter.stream)
+    .filter((r) => columns.some((c) => r.parts[c.key] != null))
+    .map((r) => ({
+      ...r,
+      total:
+        Math.round(
+          columns.reduce((sum, c) => sum + (r.parts[c.key] ?? 0), 0) * 100,
+        ) / 100,
+    }));
+  return {
+    ...data,
+    source: {
+      ...source,
+      columns,
+      maxTotal: columns.reduce((sum, c) => sum + c.max, 0),
+    },
+    rows,
+  };
 }

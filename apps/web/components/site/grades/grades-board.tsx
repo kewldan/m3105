@@ -22,6 +22,7 @@ import {
   quickPicks,
   type Sheet,
 } from "@/components/site/grades/compare-dialog";
+import { CourseFilters } from "@/components/site/grades/course-filters";
 import { FairnessBoard } from "@/components/site/grades/fairness-board";
 import { Insight } from "@/components/site/grades/insight";
 import {
@@ -58,6 +59,10 @@ import type {
 import { userApi } from "@/lib/api/user";
 import { fmtRelative, plural } from "@/lib/format";
 import {
+  applyCourseFilter,
+  type CourseFilter,
+  courseStreams,
+  defaultCourseFilter,
   fmtScore,
   type GroupStat,
   groupStats,
@@ -74,6 +79,9 @@ import {
 import { buildInsight } from "@/lib/grades-insight";
 import { subjectColor } from "@/lib/subject-colors";
 import { cn } from "@/lib/utils";
+
+// Выбор предметов и потока в рейтинге курса.
+const FILTER_KEY = "grades-course:filter";
 
 type Scope = "group" | "course" | "site" | "groups" | "plus" | "fair";
 
@@ -114,7 +122,7 @@ const BUCKET_NAMES = 6;
 
 /** «D3» or «E3–C4»: marks of the best and the worst in a bucket. */
 function bucketMarks(members: Row[], source: GradeSourceSummary): string {
-  if (source.stream || !members.length) return "";
+  if (source.combined || !members.length) return "";
   const best = markFor(members[0].total, source.maxTotal, source.passFail);
   const worst = markFor(
     members[members.length - 1].total,
@@ -291,7 +299,7 @@ function Distribution({
           })}
         </div>
         {/* У суммы нескольких предметов буквенной оценки нет. */}
-        {(source.stream ? [] : thresholds(source.passFail))
+        {(source.combined ? [] : thresholds(source.passFail))
           .filter((l) => (l.min / 100) * source.maxTotal < domain)
           .map((l) => (
             <div
@@ -409,7 +417,7 @@ function RatingList({
               <span className="w-14 shrink-0 text-right text-sm font-semibold tabular-nums">
                 {fmtScore(r.total)}
               </span>
-              {source.stream ? null : (
+              {source.combined ? null : (
                 <LetterChip
                   total={r.total}
                   max={source.maxTotal}
@@ -556,6 +564,7 @@ function MyResult({
   source,
   grouped,
   courseWord,
+  stream,
   onCompare,
 }: {
   me: RankedEntry;
@@ -568,8 +577,10 @@ function MyResult({
   source: GradeSourceSummary;
   /** False for one group's sheet: no study-group place, the course is the sheet. */
   grouped: boolean;
-  /** Where the whole list is: «на курсе», or «в потоке» for a stream rating. */
+  /** Where the whole list is: «на курсе», or «в потоке» for one stream. */
   courseWord: string;
+  /** The course rating cut to one stream. */
+  stream?: number;
   onCompare: () => void;
 }) {
   const places = grouped
@@ -591,6 +602,7 @@ function MyResult({
     group: groupRows,
     source,
     grouped,
+    stream,
   });
   return (
     <section className="rounded-2xl border bg-card p-5 sm:p-6">
@@ -603,7 +615,7 @@ function MyResult({
             color={source.subjectColor}
             size={136}
           />
-          {source.stream ? null : (
+          {source.combined ? null : (
             <LetterChip
               total={me.total}
               max={source.maxTotal}
@@ -643,7 +655,7 @@ function MyResult({
             <>
               {/* Сравнивать не с кем: в таблице меньше пяти человек с баллами. */}
               <p className="text-sm text-muted-foreground text-pretty">
-                {source.stream
+                {source.combined
                   ? ""
                   : next
                     ? `До ${next.letter} не хватает ${fmtScore(next.points)}. `
@@ -679,15 +691,49 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
   const router = useRouter();
   const pathname = usePathname();
   const { me: ctxMe } = useUser();
-  const [data, setData] = useState(initial);
+  const [raw, setData] = useState(initial);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
+  // Фильтр рейтинга курса: пока его не трогали — по умолчанию, выбор
+  // запоминается между заходами.
+  const [pickedFilter, setPickedFilter] = useState<CourseFilter | null>(null);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(FILTER_KEY);
+      if (saved) setPickedFilter(JSON.parse(saved) as CourseFilter);
+    } catch {
+      // Битая запись — остаётся фильтр по умолчанию.
+    }
+  }, []);
+  const streams = useMemo(() => courseStreams(raw.rows), [raw.rows]);
+  const fallback = defaultCourseFilter(raw);
+  const filter: CourseFilter = pickedFilter
+    ? {
+        off: pickedFilter.off ?? [],
+        // Потока из сохранённого фильтра больше нет — показываем все.
+        stream: streams.includes(pickedFilter.stream) ? pickedFilter.stream : 0,
+      }
+    : fallback;
+  const filterChanged =
+    filter.stream !== fallback.stream ||
+    [...filter.off].sort().join() !== [...fallback.off].sort().join();
+  const pickFilter = (next: CourseFilter | null) => {
+    setPickedFilter(next);
+    try {
+      if (next) localStorage.setItem(FILTER_KEY, JSON.stringify(next));
+      else localStorage.removeItem(FILTER_KEY);
+    } catch {
+      // Без localStorage фильтр живёт до перезагрузки.
+    }
+  };
+  // Рейтинг курса: столбцы — предметы, итог — сумма включённых в фильтре.
+  const data = useMemo(() => applyCourseFilter(raw, filter), [raw, filter]);
   const source = data.source;
+  const combined = !!source?.combined;
+  const stream = combined && filter.stream ? filter.stream : undefined;
   const myGroup = data.myGroup;
   // Таблица одной группы (английский): учебные группы в ней не сравниваются.
   const grouped = !source?.membersOnly;
-  // Сводный рейтинг потока: столбцы — предметы, итог — их сумма.
-  const stream = source?.stream;
   const hasGroup = grouped && data.rows.some((r) => r.group === myGroup);
   const [pickedScope, setScope] = useState<Scope>(
     hasGroup ? "group" : "course",
@@ -701,9 +747,10 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
   );
   const groupCount = new Set(data.rows.map((r) => r.group)).size;
   // Индекс честности сравнивает группы между собой: нужно хотя бы три.
-  const canFair = grouped && !stream && groupCount >= 3;
+  const canFair = grouped && !combined && groupCount >= 3;
   const scope: Scope =
     (!grouped && (pickedScope === "group" || pickedScope === "groups")) ||
+    (pickedScope === "group" && !hasGroup) ||
     (pickedScope === "plus" && !hasPlus) ||
     (pickedScope === "fair" && !canFair)
       ? "course"
@@ -763,7 +810,7 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
   const loadSheets = () => {
     for (const s of data.sources) {
       const known = sheets[s.id];
-      if (s.stream || s.id === source?.id || (known && known !== "error")) {
+      if (s.combined || s.id === source?.id || (known && known !== "error")) {
         continue;
       }
       setSheets((prev) => ({ ...prev, [s.id]: "loading" }));
@@ -785,8 +832,8 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
     try {
       const next = await userApi.grades(id);
       // Открытая таблица пригодится в сравнении, когда откроют другую.
-      if (!source?.stream && source) {
-        setSheets((prev) => ({ ...prev, [source.id]: data }));
+      if (!source?.combined && source) {
+        setSheets((prev) => ({ ...prev, [source.id]: raw }));
       }
       setData(next);
       setCompareOpen(false);
@@ -838,6 +885,18 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
         </div>
       ) : null}
 
+      {combined && raw.source ? (
+        <CourseFilters
+          source={raw.source}
+          sources={raw.sources}
+          streams={streams}
+          filter={filter}
+          onChange={pickFilter}
+          onReset={() => pickFilter(null)}
+          changed={filterChanged}
+        />
+      ) : null}
+
       {mine ? (
         <MyResult
           me={mine}
@@ -849,8 +908,25 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
           source={source}
           grouped={grouped}
           courseWord={stream ? "в потоке" : "на курсе"}
+          stream={stream}
           onCompare={() => openCompare(null)}
         />
+      ) : combined && raw.rows.some((r) => r.me) ? (
+        <section className="flex flex-col gap-3 rounded-2xl border border-dashed p-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-muted-foreground text-pretty">
+            {stream
+              ? `Вы не в ${stream} потоке: ваше место — в рейтинге своего потока или всего курса.`
+              : "В выбранных предметах у вас нет баллов."}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            className="shrink-0"
+            onClick={() => pickFilter(null)}
+          >
+            Сбросить фильтр
+          </Button>
+        </section>
       ) : ctxMe ? (
         <section className="space-y-3 rounded-2xl border border-dashed p-5">
           <h2 className="font-semibold">
@@ -1037,8 +1113,8 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
       ) : null}
 
       <p className="text-xs text-muted-foreground">
-        {stream
-          ? `Сумма итогов по ${source.columns.map((c) => c.label).join(", ")} из таблиц преподавателей, только студенты ${stream} потока`
+        {combined
+          ? `Сумма итогов по ${source.columns.map((c) => c.label).join(", ")} из таблиц преподавателей${stream ? `, только студенты ${stream} потока` : ", все студенты курса"}`
           : "Данные из таблицы преподавателя"}
         {source.syncedAt ? `, сверены ${fmtRelative(source.syncedAt)}` : ""}.
         Места делят студенты с одинаковым баллом. Аватар — у тех, кто есть на

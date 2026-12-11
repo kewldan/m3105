@@ -377,8 +377,9 @@ paths:
         Имена — «Фамилия Имя», номера ИСУ наружу не отдаются, места фронт считает сам.
         Со студенческой кукой `edu_user` своя строка помечена `me`, а `myGroup` — группа студента;
         без неё `myGroup` — группа сайта. Таблицы одной группы (`membersOnly`) видят только те, кто в них есть.
-        Подтверждённому студенту потока со сводным рейтингом последним в `sources` приходит и он (`stream`, отрицательный `id`):
-        сумма итогов по нескольким предметам (у первого потока — ДМ, ОП и АиСД) среди студентов потока.
+        Когда предметов хотя бы два, последним в `sources` идёт рейтинг курса (`combined`, `id` = −1):
+        сумма итогов по всем предметам, кроме таблиц одной группы, у строк — поток группы (`stream`);
+        какие предметы и потоки считать, сайт выбирает сам.
       operationId: getGrades
       parameters:
         - name: source
@@ -1107,7 +1108,7 @@ components:
         key: { type: string, description: "Ключ части в `GradeEntry.parts`" }
         label: { type: string }
         max: { type: number, description: "Сколько часть даёт максимум; 0 — неизвестно" }
-        sourceId: { type: integer, description: "Только у сводного рейтинга потока: таблица предмета, чей итог в этом столбце" }
+        sourceId: { type: integer, description: "Только у рейтинга курса: таблица предмета, чей итог в этом столбце" }
       required: [key, label, max]
 
     GradeSourceSummary:
@@ -1126,11 +1127,11 @@ components:
         syncedAt: { oneOf: [{ $ref: "#/components/schemas/DateTime" }, { type: "null" }] }
         membersOnly: { type: boolean, description: "Таблица одной группы (английский): места внутри неё, без учебных групп" }
         passFail: { type: boolean, description: "Зачётный предмет: буквенных оценок нет, от 60% максимума — зачёт" }
-        stream:
-          type: integer
+        combined:
+          type: boolean
           description: >-
-            Только у сводного рейтинга потока (id = −номер потока): столбцы — итоги по предметам, итог — их сумма,
-            строки — студенты потока, `labs` пустые
+            Только у рейтинга курса (id = −1): столбцы — итоги по предметам (ключ — слаг предмета), итог — их сумма,
+            строки — все студенты курса, `labs` пустые
       required: [id, title, subjectSlug, subjectName, subjectColor, subjectIcon, maxTotal, columns, syncedAt, membersOnly, passFail]
 
     GradeEntry:
@@ -1161,6 +1162,7 @@ components:
           description: Аккаунт на сайте, к которому привязана строка
           oneOf: [{ $ref: "#/components/schemas/PublicUser" }, { type: "null" }]
         me: { type: boolean, description: Строка текущего студента }
+        stream: { type: integer, description: "Только в рейтинге курса: поток группы по списку курса; нет — неизвестен" }
       required: [name, group, total, parts, pending, labs, changedAt, user, me]
 
     GradeLab:

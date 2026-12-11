@@ -21,7 +21,7 @@ export default async function BadgesPage() {
   const seen = new Set<string>();
   const subjects: BadgeSubject[] = [];
   for (const s of data?.sources ?? []) {
-    if (s.stream || s.membersOnly || seen.has(s.subjectSlug)) continue;
+    if (s.combined || s.membersOnly || seen.has(s.subjectSlug)) continue;
     seen.add(s.subjectSlug);
     subjects.push({ slug: s.subjectSlug, name: s.title || s.subjectName });
   }

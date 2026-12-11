@@ -194,7 +194,7 @@ function verdictFor(z: number): Verdict {
 
 /**
  * Индекс честности по таблице `sheet`; `others` — таблицы других предметов
- * для поправки на уровень студентов (сводные, одногрупповые и зачётные
+ * для поправки на уровень студентов (рейтинг курса, одногрупповые и зачётные
  * пропускаются).
  */
 export function fairness(
@@ -207,7 +207,7 @@ export function fairness(
   const usable = others.filter(
     (o) =>
       o.source.id !== sheet.source.id &&
-      !o.source.stream &&
+      !o.source.combined &&
       !o.source.membersOnly &&
       // Зачёт (английский, ИСРПО) меряет посещаемость и сроки, а не уровень:
       // с ним поправка начинает зависеть от того, кому раньше поставили зачёт.

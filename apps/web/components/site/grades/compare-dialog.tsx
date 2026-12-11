@@ -417,8 +417,8 @@ export function CompareDialog({
   }));
 
   // Предметы: открытый рейтинг первым, дальше остальные таблицы, где есть оба.
-  // У сводного рейтинга потока места в предмете — среди того же потока.
-  const groups = source.stream ? new Set(course.map((r) => r.group)) : null;
+  // У рейтинга курса места в предмете — среди тех же, кого оставил фильтр.
+  const groups = source.combined ? new Set(course.map((r) => r.group)) : null;
   const order = (s: GradeSourceSummary) => {
     const i = source.columns.findIndex((c) => c.sourceId === s.id);
     return i < 0 ? source.columns.length : i;
@@ -429,12 +429,12 @@ export function CompareDialog({
   const subjects = [
     {
       id: source.id,
-      label: source.stream ? "Сумма" : source.title,
+      label: source.combined ? "Сумма" : source.title,
       color: source.subjectColor,
       view: current as View | "loading" | null,
     },
     ...sources
-      .filter((s) => s.id !== source.id && !s.stream)
+      .filter((s) => s.id !== source.id && !s.combined)
       .sort((a, b) => order(a) - order(b))
       .map((s) => {
         const sheet = sheets[s.id];
@@ -467,7 +467,7 @@ export function CompareDialog({
           <DialogTitle>Сравнение баллов</DialogTitle>
           <DialogDescription>
             {(view?.source ?? source).title}
-            {view?.source.stream
+            {view?.source.combined
               ? ": суммы по предметам. Выберите предмет, чтобы сравнить каждый тест и лабу."
               : ": ваши баллы рядом с чужими по каждому столбцу таблицы."}
           </DialogDescription>
@@ -546,12 +546,12 @@ function Comparison({
   onOpen,
 }: {
   view: View;
-  /** Opens a subject of a stream rating; undefined when there is none. */
+  /** Opens a subject of the course rating; undefined when there is none. */
   onOpen: (sourceId: number | undefined) => (() => void) | undefined;
 }) {
   const { source, me, other, size } = view;
   const color = subjectColor(source.subjectColor).dot;
-  const letters = !source.stream;
+  const letters = !source.combined;
   const diffs = diffParts(source.columns, me.parts, other.parts);
   const total = me.total - other.total;
   const surname = other.name.split(" ")[0];
@@ -626,7 +626,7 @@ function Comparison({
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-medium">
-              {source.stream ? "По предметам" : "По столбцам"}
+              {source.combined ? "По предметам" : "По столбцам"}
             </h3>
             <span className="flex items-center gap-3 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5">

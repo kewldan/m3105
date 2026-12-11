@@ -272,8 +272,8 @@ func TestGrades(t *testing.T) {
 	}
 }
 
-// Сводный рейтинг первого потока: сумма итогов по ДМ, ОП и АиСД, видят только студенты потока.
-func TestStreamRating(t *testing.T) {
+// Рейтинг курса: сумма итогов по всем предметам, видят все, у строк — поток группы.
+func TestCourseRating(t *testing.T) {
 	header := ",ФИО,Итог,ИСУ\n"
 	setFakeTab("11", header+
 		`1,Сводный Семён Петрович,"10,5",200001`+"\n"+
@@ -292,52 +292,28 @@ func TestStreamRating(t *testing.T) {
 	}
 	admin.do("POST", "/api/v1/admin/students/import", map[string]string{"text": "200001\tСводный Семён Петрович\tM3105\t1\n" +
 		"200002\tПотоков Пётр Ильич\tM3105\t1\n200003\tЧужой Чарли Иванович\tM3104\t2"}, 200)
-	claim := func(login, fullName string) *client {
-		c := newClient(t)
-		c.do("POST", "/api/v1/auth/dev-login", map[string]string{"name": login}, 200)
-		for _, f := range c.list("/api/v1/me/students", 200) {
-			if f["fullName"] == fullName {
-				c.do("POST", "/api/v1/me/claim", map[string]any{"studentId": f["id"]}, 200)
-			}
-		}
-		return c
-	}
-	hasStream := func(page map[string]any) bool {
-		for _, s := range page["sources"].([]any) {
-			if s.(map[string]any)["id"] == float64(-1) {
-				return true
-			}
-		}
-		return false
-	}
 
-	if hasStream(newClient(t).do("GET", "/api/v1/grades", nil, 200)) {
-		t.Fatal("guest sees the stream rating")
-	}
-	if hasStream(claim("Чарли Чужой", "Чужой Чарли Иванович").do("GET", "/api/v1/grades", nil, 200)) {
-		t.Fatal("another stream sees the stream rating")
-	}
-	semen := claim("Семён Сводный", "Сводный Семён Петрович")
-	page := semen.do("GET", "/api/v1/grades?source=-1", nil, 200)
+	page := newClient(t).do("GET", "/api/v1/grades?source=-1", nil, 200)
 	src := page["source"].(map[string]any)
-	if src["stream"] != float64(1) || src["maxTotal"] != float64(200) || len(src["columns"].([]any)) != 2 {
-		t.Fatalf("stream rating source: %v", src)
+	if src["id"] != float64(-1) || src["combined"] != true || src["maxTotal"] != float64(200) || len(src["columns"].([]any)) != 2 {
+		t.Fatalf("course rating source: %v", src)
 	}
 	for _, c := range src["columns"].([]any) {
 		if id, _ := c.(map[string]any)["sourceId"].(float64); id <= 0 {
-			t.Fatalf("stream column without its source: %v", c)
+			t.Fatalf("course column without its source: %v", c)
 		}
 	}
 	rows := page["rows"].([]any)
-	if len(rows) != 2 {
-		t.Fatalf("only the stream's students expected: %v", rows)
+	if len(rows) != 3 {
+		t.Fatalf("every student of the course expected: %v", rows)
 	}
-	first, second := rows[0].(map[string]any), rows[1].(map[string]any)
-	if first["name"] != "Потоков Пётр" || first["total"] != float64(40) {
+	first, last := rows[0].(map[string]any), rows[2].(map[string]any)
+	if first["name"] != "Чужой Чарли" || first["total"] != float64(198) || first["stream"] != float64(2) {
 		t.Fatalf("leader: %v", first)
 	}
-	if second["me"] != true || second["total"] != float64(21) || second["parts"].(map[string]any)["dm"] != 10.5 {
-		t.Fatalf("own row: %v", second)
+	if last["name"] != "Сводный Семён" || last["total"] != float64(21) || last["stream"] != float64(1) ||
+		last["parts"].(map[string]any)["diskretnaya-matematika"] != 10.5 {
+		t.Fatalf("last row: %v", last)
 	}
 }
 

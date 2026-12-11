@@ -120,6 +120,9 @@ func (b *courseBoard) rows(ctx context.Context, h *Handler, isu string) ([]model
 				}
 				byKey[key] = e
 			}
+			if models.PaidISU(row.ISU) {
+				e.Paid = true
+			}
 			total := row.Total
 			e.Parts[col] = &total
 			e.Total += total

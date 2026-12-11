@@ -1163,6 +1163,7 @@ components:
           oneOf: [{ $ref: "#/components/schemas/PublicUser" }, { type: "null" }]
         me: { type: boolean, description: Строка текущего студента }
         stream: { type: integer, description: "Только в рейтинге курса: поток группы по списку курса; нет — неизвестен" }
+        paid: { type: boolean, description: "Номер ИСУ из диапазона платного приказа — догадка по нумерации, не данные университета; нет — не платник или неизвестно" }
       required: [name, group, total, parts, pending, labs, changedAt, user, me]
 
     GradeLab:

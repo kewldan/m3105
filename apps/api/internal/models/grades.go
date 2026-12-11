@@ -231,6 +231,8 @@ type GradeEntry struct {
 	ChangedAt time.Time           `json:"changedAt"`
 	// Stream is the group's stream, only in the course rating; 0 — unknown.
 	Stream int `json:"stream,omitempty"`
+	// Paid: the ISU number is in a contract range (PaidISU).
+	Paid bool `json:"paid,omitempty"`
 	// Pending are graded scores the teacher has not counted yet, by part key.
 	Pending map[string]float64 `json:"pending"`
 	// Labs is the state of each lab block by part key; empty without a scheme.

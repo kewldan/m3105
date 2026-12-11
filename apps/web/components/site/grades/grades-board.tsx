@@ -2,6 +2,7 @@
 
 import {
   CrosshairIcon,
+  DollarSignIcon,
   GitCompareArrowsIcon,
   LogInIcon,
   ScaleIcon,
@@ -327,6 +328,19 @@ function Distribution({
   );
 }
 
+/** «$» in a circle on the avatar's corner: the ISU number is a contract one. */
+function PaidMark() {
+  return (
+    <span
+      className="absolute -right-1 -bottom-1 flex size-3.5 items-center justify-center rounded-full bg-emerald-600 text-white ring-2 ring-card"
+      title="Платное обучение (по номеру ИСУ)"
+    >
+      <DollarSignIcon className="size-2.5" strokeWidth={3} aria-hidden />
+      <span className="sr-only">платное обучение</span>
+    </span>
+  );
+}
+
 function RatingList({
   rows,
   source,
@@ -360,12 +374,15 @@ function RatingList({
               <span className="w-8 shrink-0 text-center text-sm tabular-nums text-muted-foreground">
                 {MEDALS[r.rank - 1] ?? r.rank}
               </span>
-              <UserAvatar
-                name={r.name}
-                photoUrl={r.user?.photoUrl}
-                size="sm"
-                className={cn(!r.user && "opacity-60")}
-              />
+              <span className="relative shrink-0">
+                <UserAvatar
+                  name={r.name}
+                  photoUrl={r.user?.photoUrl}
+                  size="sm"
+                  className={cn(!r.user && "opacity-60")}
+                />
+                {r.paid ? <PaidMark /> : null}
+              </span>
               <span className="flex min-w-0 flex-1 items-center gap-1.5">
                 <span className="truncate text-sm">{r.name}</span>
                 <GroupBadge group={r.group} />

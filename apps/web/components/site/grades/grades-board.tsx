@@ -8,6 +8,7 @@ import {
   ScaleIcon,
   SearchIcon,
   SparklesIcon,
+  StarIcon,
   TrophyIcon,
   UsersIcon,
 } from "lucide-react";
@@ -341,6 +342,23 @@ function PaidMark() {
   );
 }
 
+/** A star on the avatar's top corner: an ITMO.Stars winner. */
+function StarMark() {
+  return (
+    <span
+      className="absolute -top-1 -right-1 flex size-3.5 items-center justify-center rounded-full bg-amber-400 text-amber-950 ring-2 ring-card"
+      title="Победитель ITMO.Stars"
+    >
+      <StarIcon
+        className="size-2.5 fill-current"
+        strokeWidth={2.5}
+        aria-hidden
+      />
+      <span className="sr-only">победитель ITMO.Stars</span>
+    </span>
+  );
+}
+
 function RatingList({
   rows,
   source,
@@ -382,6 +400,7 @@ function RatingList({
                   className={cn(!r.user && "opacity-60")}
                 />
                 {r.paid ? <PaidMark /> : null}
+                {r.star ? <StarMark /> : null}
               </span>
               <span className="flex min-w-0 flex-1 items-center gap-1.5">
                 <span className="truncate text-sm">{r.name}</span>

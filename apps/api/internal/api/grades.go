@@ -165,6 +165,7 @@ func (h *Handler) getGrades(w http.ResponseWriter, r *http.Request) {
 			ChangedAt: row.ChangedAt,
 			Me:        user.ISU != "" && row.ISU == user.ISU,
 			Paid:      models.PaidISU(row.ISU),
+			Star:      models.ItmoStar(row.FullName),
 		}
 		if row.UserID != nil {
 			e.User = &models.PublicUser{ID: *row.UserID, Name: deref(row.UserName), PhotoURL: deref(row.UserPhoto), Group: deref(row.UserGroup)}

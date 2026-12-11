@@ -114,6 +114,7 @@ func (b *courseBoard) rows(ctx context.Context, h *Handler, isu string) ([]model
 					Name:    models.ShortName(row.FullName),
 					Group:   row.Group,
 					Stream:  streams[models.NormalizeGroup(row.Group)],
+					Star:    models.ItmoStar(row.FullName),
 					Parts:   map[string]*float64{},
 					Pending: map[string]float64{},
 					Labs:    map[string]models.GradeLab{},

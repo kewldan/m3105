@@ -233,6 +233,8 @@ type GradeEntry struct {
 	Stream int `json:"stream,omitempty"`
 	// Paid: the ISU number is in a contract range (PaidISU).
 	Paid bool `json:"paid,omitempty"`
+	// Star: an ITMO.Stars winner (ItmoStar).
+	Star bool `json:"star,omitempty"`
 	// Pending are graded scores the teacher has not counted yet, by part key.
 	Pending map[string]float64 `json:"pending"`
 	// Labs is the state of each lab block by part key; empty without a scheme.

@@ -21,6 +21,14 @@ docker compose pull --quiet web api backup cpplint
 echo "→ поднимаю стек"
 docker compose up -d --remove-orphans
 
+# Compose без IMAGE_TAG берёт :latest. Образы скачиваются по sha, поэтому без
+# этой метки ручной `docker compose up -d` (например, после правки .env) поднял
+# бы давнюю сборку, которая не подходит к нынешней базе.
+echo "→ помечаю образы как latest"
+docker compose config --images | { grep ":$IMAGE_TAG\$" || true; } | sort -u | while read -r image; do
+	docker tag "$image" "${image%:*}:latest"
+done
+
 # Конфиг nginx примонтирован файлом: контейнер не пересоздаётся, и правки
 # в deploy/nginx подхватываются только перечитыванием конфига.
 if docker compose exec -T proxy nginx -t >/dev/null 2>&1; then

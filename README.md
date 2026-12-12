@@ -589,7 +589,8 @@ docker compose up -d --build
 | --- | --- |
 | Задеплоить | `git push` в `main`, либо `gh workflow run deploy.yml` |
 | Срочно, без проверок | `gh workflow run deploy.yml -f skip_checks=true` |
-| Откатиться | на сервере `IMAGE_TAG=<sha> docker compose up -d web api` |
+| Применить правки `.env` | на сервере `docker compose up -d` (поднимет образы последнего деплоя: он помечает их `latest`) |
+| Откатиться | на сервере `IMAGE_TAG=<sha> docker compose up -d web api` (следующий `up -d` без тега вернёт последний деплой) |
 | Собрать на сервере вручную | `docker compose up -d --build` (обходит GHCR) |
 | Логи | `make logs` |
 | Бэкап вручную | `docker compose run --rm backup once` (архив в Telegram и в томе `backup-data`) |

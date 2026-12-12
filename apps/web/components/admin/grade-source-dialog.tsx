@@ -6,6 +6,7 @@ import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { DateTimePicker } from "@/components/admin/date-time-picker";
 import { EntityDialog } from "@/components/admin/entity-dialog";
 import {
   FormField,
@@ -112,6 +113,7 @@ const schema = z.object({
   totalColumn: z.string().trim(),
   maxTotal: z.string().regex(/^\d+([.,]\d+)?$/, "Число"),
   syncHours: z.string().regex(/^\d+$/, "Целое число"),
+  fastUntil: z.string().nullable(),
   enabled: z.boolean(),
   membersOnly: z.boolean(),
   passFail: z.boolean(),
@@ -149,6 +151,7 @@ const EMPTY: FormValues = {
   totalColumn: "Итог",
   maxTotal: "100",
   syncHours: "3",
+  fastUntil: null,
   enabled: true,
   membersOnly: false,
   passFail: false,
@@ -219,6 +222,7 @@ export function GradeSourceDialog({
             totalColumn: source.totalColumn,
             maxTotal: String(source.maxTotal),
             syncHours: String(source.syncHours),
+            fastUntil: source.fastUntil,
             enabled: source.enabled,
             membersOnly: source.membersOnly,
             passFail: source.passFail,
@@ -251,6 +255,7 @@ export function GradeSourceDialog({
       totalColumn: values.totalColumn,
       maxTotal: Number(values.maxTotal.replace(",", ".")),
       syncHours: Number(values.syncHours),
+      fastUntil: values.fastUntil,
       enabled: values.enabled,
       membersOnly: values.membersOnly,
       passFail: values.passFail,
@@ -502,6 +507,23 @@ export function GradeSourceDialog({
             {...form.register("syncHours")}
           />
         </FormField>
+        <Controller
+          control={form.control}
+          name="fastUntil"
+          render={({ field }) => (
+            <FormField
+              label="Часто проверять до"
+              htmlFor="gs-fast"
+              description="Когда баллы вот-вот выложат: до этого времени таблица перечитывается раз в 3 минуты."
+            >
+              <DateTimePicker
+                id="gs-fast"
+                value={field.value}
+                onChange={field.onChange}
+              />
+            </FormField>
+          )}
+        />
         <Controller
           control={form.control}
           name="enabled"

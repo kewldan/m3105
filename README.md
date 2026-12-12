@@ -319,6 +319,7 @@ erDiagram
         jsonb scheme
         bool pass_fail
         int8 parent_id FK "может быть пустым"
+        timestamptz fast_until "может быть пустым"
     }
     lab_completions {
         int8 user_id PK

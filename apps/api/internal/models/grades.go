@@ -58,7 +58,9 @@ type GradeSource struct {
 	Columns       []GradeColumn `db:"columns" json:"columns"`
 	Scheme        GradeScheme   `db:"scheme" json:"scheme"`
 	SyncHours     int           `db:"sync_hours" json:"syncHours"`
-	Enabled       bool          `db:"enabled" json:"enabled"`
+	// FastUntil: until then the sheet syncs every few minutes instead.
+	FastUntil *time.Time `db:"fast_until" json:"fastUntil"`
+	Enabled   bool       `db:"enabled" json:"enabled"`
 	// MembersOnly: only students whose ISU is in the sheet see the source.
 	MembersOnly bool `db:"members_only" json:"membersOnly"`
 	// PassFail: the subject ends in a pass, not a letter grade.
@@ -104,9 +106,11 @@ type GradeSourceInput struct {
 	Columns     []GradeColumn `json:"columns"`
 	Scheme      GradeScheme   `json:"scheme"`
 	SyncHours   int           `json:"syncHours"`
-	Enabled     bool          `json:"enabled"`
-	MembersOnly bool          `json:"membersOnly"`
-	PassFail    bool          `json:"passFail"`
+	// FastUntil: until then the sheet syncs every few minutes; null — never.
+	FastUntil   *time.Time `json:"fastUntil"`
+	Enabled     bool       `json:"enabled"`
+	MembersOnly bool       `json:"membersOnly"`
+	PassFail    bool       `json:"passFail"`
 	// ParentID makes the source a part of another one of the same subject.
 	ParentID *int64 `json:"parentId"`
 

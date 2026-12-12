@@ -22,7 +22,7 @@ import { handleApiError } from "@/lib/admin/errors";
 import { useQuery } from "@/lib/admin/use-query";
 import { adminApi } from "@/lib/api/admin";
 import type { GradeSource } from "@/lib/api/types";
-import { fmtRelative, plural } from "@/lib/format";
+import { fmtDateTime, fmtRelative, plural } from "@/lib/format";
 
 export default function GradesPage() {
   const { data, loading, reload } = useQuery(() =>
@@ -133,7 +133,10 @@ export default function GradesPage() {
               {fmtRelative(r.syncedAt)}
               <span className="text-muted-foreground">
                 {" "}
-                · каждые {r.syncHours} ч
+                ·{" "}
+                {r.fastUntil && new Date(r.fastUntil) > new Date()
+                  ? `каждые 3 мин до ${fmtDateTime(r.fastUntil)}`
+                  : `каждые ${r.syncHours} ч`}
               </span>
             </span>
           ) : (

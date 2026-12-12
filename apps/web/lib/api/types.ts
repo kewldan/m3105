@@ -655,6 +655,8 @@ export type GradeSource = {
   columns: AdminGradeColumn[];
   scheme: GradeScheme;
   syncHours: number;
+  /** Until then the sheet syncs every 3 minutes; null — as usual. */
+  fastUntil: string | null;
   enabled: boolean;
   membersOnly: boolean;
   passFail: boolean;
@@ -687,6 +689,8 @@ export type GradeSourceInput = {
   columns: AdminGradeColumn[];
   scheme: GradeScheme;
   syncHours: number;
+  /** Until then the sheet syncs every 3 minutes; null — as usual. */
+  fastUntil: string | null;
   enabled: boolean;
   membersOnly: boolean;
   passFail: boolean;

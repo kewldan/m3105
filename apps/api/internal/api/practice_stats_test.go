@@ -46,12 +46,29 @@ func TestGradeChangesStats(t *testing.T) {
 	// Пока идёт сдача, таблица предмета синкается каждые пару минут.
 	st := store.New(testPool)
 	ctx := context.Background()
-	due, err := st.ListDueGradeSources(ctx, time.Now().Add(grades.LiveSyncEvery+time.Second), grades.LiveSyncEvery)
+	due, err := st.ListDueGradeSources(ctx, time.Now().Add(grades.LiveSyncEvery+time.Second), grades.LiveSyncEvery, grades.FastSyncEvery)
 	if err != nil || len(due) != 1 || due[0].SubjectID != subjectID {
 		t.Fatalf("live sync not due: %v %v", due, err)
 	}
-	if due, _ := st.ListDueGradeSources(ctx, time.Now().Add(3*time.Hour), grades.LiveSyncEvery); len(due) != 1 {
+	if due, _ := st.ListDueGradeSources(ctx, time.Now().Add(3*time.Hour), grades.LiveSyncEvery, grades.FastSyncEvery); len(due) != 1 {
 		t.Fatalf("regular sync not due: %v", due)
+	}
+
+	// Ждём баллы: до срока таблица сверяется часто, после — как обычно.
+	if _, err := testPool.Exec(ctx, `UPDATE practice_sessions SET canceled_at = now() WHERE subject_id = $1`, subjectID); err != nil {
+		t.Fatal(err)
+	}
+	soon := time.Now().Add(grades.FastSyncEvery + time.Second)
+	for until, want := range map[time.Time]int{soon.Add(time.Hour): 1, soon.Add(-time.Second): 0} {
+		if _, err := testPool.Exec(ctx, `UPDATE grade_sources SET fast_until = $2 WHERE subject_id = $1`, subjectID, until); err != nil {
+			t.Fatal(err)
+		}
+		if due, err := st.ListDueGradeSources(ctx, soon, grades.LiveSyncEvery, grades.FastSyncEvery); err != nil || len(due) != want {
+			t.Fatalf("fast sync until %v: %v %v", until, due, err)
+		}
+	}
+	if _, err := testPool.Exec(ctx, `UPDATE practice_sessions SET canceled_at = NULL WHERE subject_id = $1`, subjectID); err != nil {
+		t.Fatal(err)
 	}
 
 	// Георгию приняли лабу 1 (ступень просрочки 0), Борису зачли теормин по лабе 2.

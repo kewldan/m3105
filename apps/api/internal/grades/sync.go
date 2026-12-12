@@ -18,6 +18,10 @@ import (
 // retryAfter keeps a broken source from being hammered on every tick.
 const retryAfter = 30 * time.Minute
 
+// FastSyncEvery is how often a sheet is synced until its FastUntil, when new
+// scores are about to come out; a failed sync is retried just as soon.
+const FastSyncEvery = 3 * time.Minute
+
 // fetchParallel is how many tabs are downloaded at once.
 const fetchParallel = 6
 
@@ -64,7 +68,7 @@ func (s *Syncer) Run(ctx context.Context) {
 
 func (s *Syncer) syncDue(ctx context.Context) {
 	now := time.Now()
-	due, err := s.store.ListDueGradeSources(ctx, now, LiveSyncEvery)
+	due, err := s.store.ListDueGradeSources(ctx, now, LiveSyncEvery, FastSyncEvery)
 	if err != nil {
 		s.log.Warn("due sources", "err", err)
 		return
@@ -73,7 +77,11 @@ func (s *Syncer) syncDue(ctx context.Context) {
 		s.mu.Lock()
 		last := s.failedAt[src.ID]
 		s.mu.Unlock()
-		if now.Sub(last) < retryAfter {
+		pause := retryAfter
+		if src.FastUntil != nil && src.FastUntil.After(now) {
+			pause = FastSyncEvery
+		}
+		if now.Sub(last) < pause {
 			continue
 		}
 		res, err := s.Sync(ctx, src)

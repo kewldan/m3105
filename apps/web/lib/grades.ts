@@ -479,8 +479,22 @@ export function sharePercent(part: number, whole: number): number {
   return Math.max(1, Math.round((part / whole) * 100));
 }
 
-/** What the course rating counts: subjects switched off and one stream (0 — all). */
-export type CourseFilter = { off: string[]; stream: number };
+/**
+ * Contract students by `paid`, a guess from the ISU number: only them, or
+ * everyone else. Whoever is unknown is in «everyone else».
+ */
+export const TUITIONS = ["all", "free", "paid"] as const;
+
+export type Tuition = (typeof TUITIONS)[number];
+
+export const TUITION_LABEL: Record<Tuition, string> = {
+  all: "Все",
+  free: "Без платного",
+  paid: "Только платное",
+};
+
+/** What the course rating counts: subjects switched off, one stream (0 — all), tuition. */
+export type CourseFilter = { off: string[]; stream: number; tuition: Tuition };
 
 /** Subjects that are off until the student turns them on: pass-fail ones. */
 export function defaultCourseFilter(data: GradesResponse): CourseFilter {
@@ -494,6 +508,7 @@ export function defaultCourseFilter(data: GradesResponse): CourseFilter {
   return {
     off: off.length < (data.source?.columns.length ?? 0) ? off : [],
     stream: 0,
+    tuition: "all",
   };
 }
 
@@ -506,7 +521,8 @@ export function courseStreams(rows: GradeEntry[]): number[] {
 
 /**
  * The course rating as the filter sees it: totals over the subjects that are
- * on, only the chosen stream, and nobody without a single counted subject.
+ * on, only the chosen stream and tuition, and nobody without a single counted
+ * subject.
  * Any other sheet comes back as it is.
  */
 export function applyCourseFilter(
@@ -520,6 +536,10 @@ export function applyCourseFilter(
   if (!columns.length) return data;
   const rows = data.rows
     .filter((r) => !filter.stream || r.stream === filter.stream)
+    .filter(
+      (r) =>
+        filter.tuition === "all" || !!r.paid === (filter.tuition === "paid"),
+    )
     .filter((r) => columns.some((c) => r.parts[c.key] != null))
     .map((r) => ({
       ...r,

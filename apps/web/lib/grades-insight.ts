@@ -317,13 +317,23 @@ const ADVICE: Record<StandingTier, readonly string[]> = {
   far: ["пора ботать", "срочно догонять", "начните сегодня"],
 };
 
+/** How the text calls the list the student is compared with. */
+const LISTS = {
+  course: { of: "курса", where: "на курсе", whole: "курс", by: "по курсу" },
+  stream: { of: "потока", where: "в потоке", whole: "поток", by: "по потоку" },
+  picked: { of: "списка", where: "в списке", whole: "список", by: "по списку" },
+} as const;
+
+/** The whole course, one stream of it, or a list cut by other filters. */
+export type ListKind = keyof typeof LISTS;
+
 export function buildInsight({
   me,
   course,
   group,
   source,
   grouped,
-  stream,
+  list,
 }: {
   me: GradeEntry;
   /** Every row of the sheet, me included. */
@@ -333,8 +343,8 @@ export function buildInsight({
   source: GradeSourceSummary;
   /** False for one group's sheet: the course is the sheet. */
   grouped: boolean;
-  /** The course rating cut to one stream: `course` is that stream. */
-  stream?: number;
+  /** What `course` holds once the course rating is filtered. */
+  list: ListKind;
 }): Insight | null {
   const max = source.maxTotal;
   const others = course.filter((r) => !r.me);
@@ -354,9 +364,9 @@ export function buildInsight({
 
   const signature = signatureOf(source.id, me);
   const pick = generator(hash(signature));
-  const of = grouped ? (stream ? "потока" : "курса") : "таблицы";
-  const where = grouped ? (stream ? "в потоке" : "на курсе") : "в таблице";
-  const whole = stream ? "поток" : "курс";
+  const { whole, by } = LISTS[list];
+  const of = grouped ? LISTS[list].of : "таблицы";
+  const where = grouped ? LISTS[list].where : "в таблице";
 
   const mine = me.total;
   const pct = (n: number) => `${sharePercent(n, s.pool)}%`;
@@ -536,7 +546,7 @@ export function buildInsight({
       paragraphs.push(
         pick([
           `В группе многие выше, но это группа сильная — ${where} у вас всё хорошо.`,
-          `Не смотрите на место в группе: она сильнее ${of}, а по ${whole}у вы выше большинства.`,
+          `Не смотрите на место в группе: она сильнее ${of}, а ${by} вы выше большинства.`,
           `Место в группе скромнее, чем ${where}: просто вокруг вас сильные люди.`,
         ]),
       );

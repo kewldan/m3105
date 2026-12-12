@@ -6,20 +6,27 @@ import { SubjectIcon } from "@/components/site/subject-icon";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { GradeSourceSummary } from "@/lib/api/types";
-import { type CourseFilter, fmtScore } from "@/lib/grades";
+import {
+  type CourseFilter,
+  fmtScore,
+  TUITION_LABEL,
+  TUITIONS,
+  type Tuition,
+} from "@/lib/grades";
 
 // Выбранный поток — как открытая таблица в ряду предметов над фильтром.
 const PICKED =
   "aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground";
 
 /**
- * Filters of the course rating: which subjects add up to the total and
- * whose stream is ranked. The list below is recounted on the site.
+ * Filters of the course rating: which subjects add up to the total, whose
+ * stream is ranked and whether contract students are in. The list below is recounted on the site.
  */
 export function CourseFilters({
   source,
   sources,
   streams,
+  hasPaid,
   filter,
   onChange,
   onReset,
@@ -29,6 +36,8 @@ export function CourseFilters({
   source: GradeSourceSummary;
   sources: GradeSourceSummary[];
   streams: number[];
+  /** Some rows are marked as contract ones: otherwise there is nothing to pick. */
+  hasPaid: boolean;
   filter: CourseFilter;
   onChange: (next: CourseFilter) => void;
   onReset: () => void;
@@ -109,6 +118,39 @@ export function CourseFilters({
             {streams.map((s) => (
               <ToggleGroupItem key={s} value={String(s)} className={PICKED}>
                 {s} поток
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+      ) : null}
+      {hasPaid ? (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <span className="w-20 shrink-0 text-xs text-muted-foreground">
+            Обучение
+          </span>
+          <ToggleGroup
+            variant="outline"
+            size="sm"
+            className="flex-wrap"
+            value={[filter.tuition]}
+            onValueChange={(value: string[]) => {
+              if (!value.length) return;
+              onChange({ ...filter, tuition: value[0] as Tuition });
+            }}
+            aria-label="Платное обучение"
+          >
+            {TUITIONS.map((t) => (
+              <ToggleGroupItem
+                key={t}
+                value={t}
+                className={PICKED}
+                title={
+                  t === "all"
+                    ? undefined
+                    : "Платное определяется по номеру ИСУ, возможны ошибки"
+                }
+              >
+                {TUITION_LABEL[t]}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>

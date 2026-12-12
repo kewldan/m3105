@@ -75,15 +75,31 @@ import {
   median,
   type RankedEntry,
   rank,
+  TUITIONS,
+  type Tuition,
   thresholds,
   toNextLetter,
 } from "@/lib/grades";
-import { buildInsight } from "@/lib/grades-insight";
+import { buildInsight, type ListKind } from "@/lib/grades-insight";
 import { subjectColor } from "@/lib/subject-colors";
 import { cn } from "@/lib/utils";
 
 // Выбор предметов и потока в рейтинге курса.
 const FILTER_KEY = "grades-course:filter";
+
+const COURSE_WORD: Record<ListKind, string> = {
+  course: "на курсе",
+  stream: "в потоке",
+  picked: "в списке",
+};
+
+const TUITION_TAB = { free: " · без платного", paid: " · платное" };
+
+const TUITION_NOTE: Record<Tuition, string> = {
+  all: "",
+  free: ", без платного обучения (по номеру ИСУ)",
+  paid: ", только платное обучение (по номеру ИСУ)",
+};
 
 type Scope = "group" | "course" | "site" | "groups" | "plus" | "fair";
 
@@ -600,7 +616,7 @@ function MyResult({
   source,
   grouped,
   courseWord,
-  stream,
+  list,
   onCompare,
 }: {
   me: RankedEntry;
@@ -613,10 +629,10 @@ function MyResult({
   source: GradeSourceSummary;
   /** False for one group's sheet: no study-group place, the course is the sheet. */
   grouped: boolean;
-  /** Where the whole list is: «на курсе», or «в потоке» for one stream. */
+  /** Where the whole list is: «на курсе», «в потоке» or «в списке». */
   courseWord: string;
-  /** The course rating cut to one stream. */
-  stream?: number;
+  /** What is left of the course after the filters. */
+  list: ListKind;
   onCompare: () => void;
 }) {
   const places = grouped
@@ -638,7 +654,7 @@ function MyResult({
     group: groupRows,
     source,
     grouped,
-    stream,
+    list,
   });
   return (
     <section className="rounded-2xl border bg-card p-5 sm:p-6">
@@ -742,16 +758,23 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
     }
   }, []);
   const streams = useMemo(() => courseStreams(raw.rows), [raw.rows]);
+  const hasPaid = useMemo(() => raw.rows.some((r) => r.paid), [raw.rows]);
   const fallback = defaultCourseFilter(raw);
   const filter: CourseFilter = pickedFilter
     ? {
         off: pickedFilter.off ?? [],
         // Потока из сохранённого фильтра больше нет — показываем все.
         stream: streams.includes(pickedFilter.stream) ? pickedFilter.stream : 0,
+        // В записях до фильтра по платному поля ещё нет.
+        tuition:
+          hasPaid && TUITIONS.includes(pickedFilter.tuition)
+            ? pickedFilter.tuition
+            : "all",
       }
     : fallback;
   const filterChanged =
     filter.stream !== fallback.stream ||
+    filter.tuition !== fallback.tuition ||
     [...filter.off].sort().join() !== [...fallback.off].sort().join();
   const pickFilter = (next: CourseFilter | null) => {
     setPickedFilter(next);
@@ -767,6 +790,9 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
   const source = data.source;
   const combined = !!source?.combined;
   const stream = combined && filter.stream ? filter.stream : undefined;
+  const tuition = combined ? filter.tuition : "all";
+  const list: ListKind =
+    tuition !== "all" ? "picked" : stream ? "stream" : "course";
   const myGroup = data.myGroup;
   // Таблица одной группы (английский): учебные группы в ней не сравниваются.
   const grouped = !source?.membersOnly;
@@ -926,6 +952,7 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
           source={raw.source}
           sources={raw.sources}
           streams={streams}
+          hasPaid={hasPaid}
           filter={filter}
           onChange={pickFilter}
           onReset={() => pickFilter(null)}
@@ -943,16 +970,18 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
           siteSize={site.length}
           source={source}
           grouped={grouped}
-          courseWord={stream ? "в потоке" : "на курсе"}
-          stream={stream}
+          courseWord={COURSE_WORD[list]}
+          list={list}
           onCompare={() => openCompare(null)}
         />
       ) : combined && raw.rows.some((r) => r.me) ? (
         <section className="flex flex-col gap-3 rounded-2xl border border-dashed p-5 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-muted-foreground text-pretty">
-            {stream
-              ? `Вы не в ${stream} потоке: ваше место — в рейтинге своего потока или всего курса.`
-              : "В выбранных предметах у вас нет баллов."}
+            {tuition !== "all"
+              ? "Под выбранный фильтр вы не попадаете: ваше место — в рейтинге всего курса."
+              : stream
+                ? `Вы не в ${stream} потоке: ваше место — в рейтинге своего потока или всего курса.`
+                : "В выбранных предметах у вас нет баллов."}
           </p>
           <Button
             variant="outline"
@@ -1039,6 +1068,7 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
               ) : null}
               <TabsTrigger value="course">
                 {stream ? `${stream} поток` : grouped ? "Курс" : "Вся таблица"}
+                {tuition === "all" ? "" : TUITION_TAB[tuition]}
               </TabsTrigger>
               <TabsTrigger value="site">На сайте</TabsTrigger>
               {grouped ? (
@@ -1150,7 +1180,7 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
 
       <p className="text-xs text-muted-foreground">
         {combined
-          ? `Сумма итогов по ${source.columns.map((c) => c.label).join(", ")} из таблиц преподавателей${stream ? `, только студенты ${stream} потока` : ", все студенты курса"}`
+          ? `Сумма итогов по ${source.columns.map((c) => c.label).join(", ")} из таблиц преподавателей${stream ? `, только студенты ${stream} потока` : tuition === "all" ? ", все студенты курса" : ""}${TUITION_NOTE[tuition]}`
           : "Данные из таблицы преподавателя"}
         {source.syncedAt ? `, сверены ${fmtRelative(source.syncedAt)}` : ""}.
         Места делят студенты с одинаковым баллом. Аватар — у тех, кто есть на

@@ -118,3 +118,34 @@ func TestMatchSubject(t *testing.T) {
 		}
 	}
 }
+
+func TestOpen(t *testing.T) {
+	for _, c := range []struct {
+		students []string
+		isu      string
+		want     bool
+	}{
+		{nil, "1", false}, {[]string{"1"}, "1", true}, {[]string{"1"}, "2", false},
+		{[]string{Everyone}, "2", true}, {[]string{Everyone}, "", false},
+	} {
+		if got := (&Service{students: c.students}).Open(c.isu); got != c.want {
+			t.Errorf("%v, %q → %v", c.students, c.isu, got)
+		}
+	}
+	if (*Service)(nil).Open("1") {
+		t.Error("выключенная интеграция открыта")
+	}
+}
+
+func TestConnectLimit(t *testing.T) {
+	s := &Service{attempts: map[int64][]time.Time{}}
+	now := time.Now()
+	for i := range connectLimit {
+		if !s.allow(1, now) {
+			t.Fatalf("попытка %d отклонена", i+1)
+		}
+	}
+	if s.allow(1, now) || !s.allow(2, now) || !s.allow(1, now.Add(connectWindow)) {
+		t.Error("лимит должен быть на студента и на час")
+	}
+}

@@ -288,8 +288,9 @@ func (s *Store) ListGradeSourceIDsByISU(ctx context.Context, isu string) (map[in
 // graded there counts by BARS alone, whatever the sheet says, and the sheet
 // adds only what BARS does not have yet. So the total is the BARS one plus the
 // sheet's without the works BARS has graded. Which work is which says
-// GradeColumn.Bars; a sheet without it cannot be taken apart, and the larger
-// total counts. Every subject is out of 100 in both systems.
+// GradeColumn.Bars; a sheet without it, or with titles the student's plan in
+// BARS does not have (another stream, a renamed work), cannot be taken apart:
+// adding would count a work twice, so the larger total counts. Every subject is out of 100 in both systems.
 //
 // bars holds what BARS scored: "total" and the sheet's columns that are one
 // BARS work each, with the maximums of BARS; NULL — all from the sheet. A
@@ -318,7 +319,9 @@ const ratedRows = `(WITH b AS (
 		WHERE b.parts->>(bc->>'key') IS NOT NULL
 	), m AS (
 		SELECT b.source_id, b.members_only, b.isu, b.full_name, b.group_name, b.total, b.changed_at,
-			EXISTS (SELECT 1 FROM cols WHERE cols.source_id = b.source_id) AS mapped,
+			EXISTS (SELECT 1 FROM cols WHERE cols.source_id = b.source_id)
+				AND NOT EXISTS (SELECT 1 FROM cols WHERE cols.source_id = b.source_id
+					AND NOT b.columns @> jsonb_build_array(jsonb_build_object('label', cols.work))) AS mapped,
 			ARRAY(SELECT DISTINCT w.key FROM works w WHERE w.source_id = b.source_id AND w.isu = b.isu) AS keys,
 			COALESCE((SELECT jsonb_object_agg(w.key, w.score) FROM works w
 				WHERE w.source_id = b.source_id AND w.isu = b.isu AND w.single), '{}') AS parts,
@@ -331,9 +334,10 @@ const ratedRows = `(WITH b AS (
 		CASE WHEN m.mapped THEN round((m.total + GREATEST(r.total - COALESCE((SELECT sum((r.parts->>k)::float8)
 				FROM unnest(m.keys) k), 0), 0))::numeric, 2)::float8
 			ELSE GREATEST(r.total, m.total) END AS total,
-		r.parts || COALESCE(m.parts, '{}') AS parts, r.details, r.pending - COALESCE(m.keys, '{}') AS pending,
+		CASE WHEN m.mapped THEN r.parts || m.parts ELSE r.parts END AS parts, r.details,
+		CASE WHEN m.mapped THEN r.pending - m.keys ELSE r.pending END AS pending,
 		CASE WHEN m.mapped OR m.total > r.total THEN GREATEST(r.changed_at, m.changed_at) ELSE r.changed_at END AS changed_at,
-		CASE WHEN m.mapped OR m.total > r.total THEN m.bars END AS bars
+		CASE WHEN m.mapped THEN m.bars WHEN m.total > r.total THEN jsonb_build_object('total', m.bars->'total') END AS bars
 	FROM grade_rows r LEFT JOIN m ON m.source_id = r.source_id AND m.isu = r.isu
 	UNION ALL
 	SELECT m.source_id, 'bars:' || m.isu, m.isu, m.full_name, m.group_name, m.total, m.parts,

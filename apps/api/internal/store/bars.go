@@ -54,12 +54,12 @@ func (s *Store) PurgeBarsLinks(ctx context.Context) error {
 	return wrap(err)
 }
 
-// ClaimDueBarsLinks returns the accounts of these students to read now — never
+// ClaimDueBarsLinks returns the accounts of these students (nil — of all) to read now — never
 // tried, read longer than every ago, or failed longer than retry ago — and
 // marks them as tried, so that a slow or crashed read does not repeat at once.
 func (s *Store) ClaimDueBarsLinks(ctx context.Context, isus []string, now time.Time, every, retry time.Duration) ([]models.BarsLink, error) {
 	return many[models.BarsLink](ctx, s.db, `UPDATE bars_links b SET attempted_at = $2::timestamptz FROM users u
-		WHERE u.id = b.user_id AND u.isu = b.isu AND b.isu = ANY($1) AND (b.attempted_at IS NULL
+		WHERE u.id = b.user_id AND u.isu = b.isu AND ($1::text[] IS NULL OR b.isu = ANY($1)) AND (b.attempted_at IS NULL
 			OR b.attempted_at <= $2::timestamptz - make_interval(secs => CASE WHEN b.synced_at IS NOT NULL AND b.sync_error = '' THEN $3::float8 ELSE $4::float8 END))
 		RETURNING `+barsLinkCols, isus, now, every.Seconds(), retry.Seconds())
 }

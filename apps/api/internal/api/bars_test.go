@@ -361,6 +361,14 @@ func TestBarsRating(t *testing.T) {
 			t.Errorf("%s: %v", c.name, r)
 		}
 	}
+	// Названия работы в плане студента нет (другой поток): складывать опасно, берётся больший итог.
+	setColumns("Лабораторные")
+	for total, want := range map[string]float64{"20": 34, "65": 65} {
+		sheet(total, total, "", "")
+		if r := find(source); r["total"] != want || fmt.Sprint(r["parts"]) != "map[kr1:"+total+" kr2:<nil> rgr:<nil>]" {
+			t.Errorf("чужой план, в таблице %s: %v", total, r)
+		}
+	}
 	// Чужая строка остаётся по таблице.
 	for _, r := range newClient(t).do("GET", fmt.Sprintf("/api/v1/grades?source=%d", source), nil, 200)["rows"].([]any) {
 		if r := r.(map[string]any); r["name"] == "Чужаков Пётр" && (r["total"] != 20.0 || r["bars"] != nil) {

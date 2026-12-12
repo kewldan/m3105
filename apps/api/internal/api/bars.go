@@ -93,6 +93,10 @@ func (h *Handler) connectBars(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if errors.Is(err, bars.ErrTooMany) {
+		httpx.Error(w, http.StatusTooManyRequests, "rate_limited", upperFirst(bars.ErrTooMany.Error()))
+		return
+	}
 	if errors.Is(err, bars.ErrUnavailable) {
 		slog.Warn("bars connect", "user", user.ID, "err", err)
 		httpx.Error(w, http.StatusBadGateway, "bars_unavailable", upperFirst(bars.ErrUnavailable.Error()))

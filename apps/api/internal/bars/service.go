@@ -164,6 +164,13 @@ func (s *Service) save(ctx context.Context, link models.BarsLink, sess *session)
 	if err != nil {
 		return err
 	}
+	subjects, err := s.store.ListSubjects(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range grades {
+		grades[i].SubjectID = matchSubject(grades[i].Name, subjects)
+	}
 	return s.store.ReplaceBarsGrades(ctx, link.UserID, link.Login, sess.period, grades)
 }
 

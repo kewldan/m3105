@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/kewldan/go-itmo/bars"
+
+	"github.com/kewldan/edu3105/apps/api/internal/models"
 )
 
 func TestCipher(t *testing.T) {
@@ -92,5 +94,27 @@ func TestGradeOf(t *testing.T) {
 	same.Total++
 	if sameScores(g, same) {
 		t.Error("разные журналы схлопнулись")
+	}
+}
+
+func TestMatchSubject(t *testing.T) {
+	subjects := []models.Subject{{ID: 1, Name: "Математический анализ"}, {ID: 2, Name: "Английский язык"},
+		{ID: 3, Name: "Линейная алгебра"}, {ID: 4, Name: "Алгебра"}, {ID: 5, Name: "ОС"}, {ID: 6, Name: "Основы программирования"}}
+	for name, want := range map[string]int64{
+		"математический  анализ":          1,
+		"English B2 / Английский язык B2": 2,
+		"Линейная алгебра":                3,
+		"Линейная алгебра (поток 2)":      3,
+		"Основы программирования":         6,
+		"Основы права":                    0,
+		"Физика":                          0,
+	} {
+		got := int64(0)
+		if id := matchSubject(name, subjects); id != nil {
+			got = *id
+		}
+		if got != want {
+			t.Errorf("%q → %d, want %d", name, got, want)
+		}
 	}
 }

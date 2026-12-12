@@ -9,7 +9,11 @@ import (
 	"github.com/kewldan/edu3105/apps/api/internal/models"
 )
 
-const barsLinkCols = `b.user_id, b.isu, b.login, b.password, b.period, b.synced_at, b.sync_error, b.created_at`
+const barsLinkCols = `b.user_id, b.isu, b.login, b.password, b.period, b.synced_at, b.sync_error, b.in_rating, b.created_at`
+
+// barsSource is the rating of a BARS subject: the first shown source of it.
+const barsSource = `SELECT s.id FROM grade_sources s
+	WHERE s.subject_id = g.subject_id AND s.parent_id IS NULL AND s.enabled ORDER BY s.id LIMIT 1`
 
 // GetBarsLink returns the student's BARS account. An account left from another
 // student (the admin unlinked the user since) counts as missing.
@@ -34,6 +38,12 @@ func (s *Store) SaveBarsLink(ctx context.Context, l models.BarsLink) error {
 // DeleteBarsLink forgets the BARS account and every score read with it.
 func (s *Store) DeleteBarsLink(ctx context.Context, userID int64) error {
 	return s.exec(ctx, `DELETE FROM bars_links WHERE user_id = $1`, userID)
+}
+
+// SetBarsInRating lets the student's BARS scores into the public rating or
+// takes them out.
+func (s *Store) SetBarsInRating(ctx context.Context, userID int64, on bool) error {
+	return s.exec(ctx, `UPDATE bars_links SET in_rating = $2 WHERE user_id = $1`, userID, on)
 }
 
 // PurgeBarsLinks deletes the accounts of users who are no longer the student
@@ -76,13 +86,14 @@ func (s *Store) ReplaceBarsGrades(ctx context.Context, userID int64, login, peri
 		batch := &pgx.Batch{}
 		for i, g := range grades {
 			ids[i] = g.PlanID
-			batch.Queue(`INSERT INTO bars_grades (user_id, plan_id, position, name, total, max_total, mark, columns, parts, changed_at,
+			batch.Queue(`INSERT INTO bars_grades (user_id, plan_id, position, name, total, max_total, mark, columns, parts, changed_at, subject_id,
 					notified_total, notified_mark, notified_parts)
-				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$5,$7,$9)
+				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$5,$7,$9)
 				ON CONFLICT (user_id, plan_id) DO UPDATE SET position = EXCLUDED.position, name = EXCLUDED.name,
 					total = EXCLUDED.total, max_total = EXCLUDED.max_total, mark = EXCLUDED.mark,
-					columns = EXCLUDED.columns, parts = EXCLUDED.parts, changed_at = EXCLUDED.changed_at`,
-				userID, g.PlanID, i, g.Name, g.Total, g.MaxTotal, g.Mark, g.Columns, g.Parts, g.ChangedAt)
+					columns = EXCLUDED.columns, parts = EXCLUDED.parts, changed_at = EXCLUDED.changed_at,
+					subject_id = EXCLUDED.subject_id`,
+				userID, g.PlanID, i, g.Name, g.Total, g.MaxTotal, g.Mark, g.Columns, g.Parts, g.ChangedAt, g.SubjectID)
 		}
 		if err := tx.SendBatch(ctx, batch).Close(); err != nil {
 			return wrap(err)
@@ -94,8 +105,9 @@ func (s *Store) ReplaceBarsGrades(ctx context.Context, userID int64, login, peri
 
 // ListBarsGrades returns the student's BARS scores in the journal's order.
 func (s *Store) ListBarsGrades(ctx context.Context, userID int64) ([]models.BarsGrade, error) {
-	return many[models.BarsGrade](ctx, s.db, `SELECT plan_id, name, total, max_total, mark, columns, parts, changed_at
-		FROM bars_grades WHERE user_id = $1 ORDER BY position, plan_id`, userID)
+	return many[models.BarsGrade](ctx, s.db, `SELECT g.plan_id, g.name, g.total, g.max_total, g.mark, g.columns, g.parts,
+		g.changed_at, (`+barsSource+`) AS source_id
+		FROM bars_grades g WHERE g.user_id = $1 ORDER BY g.position, g.plan_id`, userID)
 }
 
 // BarsChange is a BARS score the student has not been told about.

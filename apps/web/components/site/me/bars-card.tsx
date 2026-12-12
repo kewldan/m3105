@@ -27,10 +27,10 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import { ApiError } from "@/lib/api/client";
 import type { BarsGrade, BarsState, MyGrade } from "@/lib/api/types";
 import { userApi } from "@/lib/api/user";
-import { sheetGrade } from "@/lib/bars";
 import { fmtRelative } from "@/lib/format";
 import { fmtScore } from "@/lib/grades";
 
@@ -80,8 +80,8 @@ function ConnectForm({ onDone }: { onDone: (next: BarsState) => void }) {
     >
       <p className="max-w-prose text-sm text-muted-foreground text-pretty">
         Баллы из БАРС появятся здесь, а бот напишет, когда добавятся новые.
-        Видите их только вы: в рейтинг они не попадают. Пароль от ITMO ID не
-        нужен.
+        Видите их только вы, пока сами не включите их в рейтинг. Пароль от ITMO
+        ID не нужен.
       </p>
 
       {own ? (
@@ -191,7 +191,11 @@ function BarsRow({ g, sheet }: { g: BarsGrade; sheet?: MyGrade }) {
             {empty ? "В БАРС баллов пока нет" : null}
             {empty && sheet ? " · " : null}
             {sheet
-              ? `в таблице преподавателя ${fmtScore(sheet.total)} из ${fmtScore(sheet.source.maxTotal)}`
+              ? sheet.bars
+                ? sheet.total === g.total
+                  ? "в рейтинге этот балл"
+                  : `в рейтинге ${fmtScore(sheet.total)}: с работами, которых ещё нет в БАРС`
+                : `в таблице преподавателя ${fmtScore(sheet.total)}`
               : null}
             {!empty && g.changedAt
               ? `${sheet ? " · " : ""}менялись ${fmtRelative(g.changedAt)}`
@@ -215,9 +219,17 @@ function BarsRow({ g, sheet }: { g: BarsGrade; sheet?: MyGrade }) {
  * Personal scores from BARS next to the sheets' ones. Renders nothing while
  * the integration is closed to the student.
  */
-export function BarsCard({ grades }: { grades: MyGrade[] }) {
+export function BarsCard({
+  grades,
+  onChange,
+}: {
+  grades: MyGrade[];
+  /** The scores in the rating changed: places and totals are to be reloaded. */
+  onChange: () => void;
+}) {
   const [state, setState] = useState<BarsState | null>(null);
   const [unlinking, setUnlinking] = useState(false);
+  const [switching, setSwitching] = useState(false);
 
   const waiting = !!state?.linked && !state.syncedAt && !state.syncError;
 
@@ -257,6 +269,7 @@ export function BarsCard({ grades }: { grades: MyGrade[] }) {
     setUnlinking(true);
     try {
       setState(await userApi.barsDisconnect());
+      onChange();
       toast.success("БАРС отвязан, пароль и баллы удалены");
     } catch (err) {
       toast.error(
@@ -264,6 +277,25 @@ export function BarsCard({ grades }: { grades: MyGrade[] }) {
       );
     } finally {
       setUnlinking(false);
+    }
+  };
+
+  const rate = async (inRating: boolean) => {
+    setSwitching(true);
+    try {
+      setState(await userApi.barsRating(inRating));
+      onChange();
+      toast.success(
+        inRating
+          ? "Баллы БАРС идут в рейтинг"
+          : "Баллы БАРС убраны из рейтинга",
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "Не удалось сохранить",
+      );
+    } finally {
+      setSwitching(false);
     }
   };
 
@@ -322,7 +354,7 @@ export function BarsCard({ grades }: { grades: MyGrade[] }) {
                 <BarsRow
                   key={g.planId}
                   g={g}
-                  sheet={sheetGrade(g.name, grades)}
+                  sheet={grades.find((x) => x.source.id === g.sourceId)}
                 />
               ))}
             </ul>
@@ -331,10 +363,27 @@ export function BarsCard({ grades }: { grades: MyGrade[] }) {
               В этом семестре журналов в БАРС пока нет.
             </p>
           ) : null}
+          <Field orientation="horizontal" className="rounded-xl border p-4">
+            <div className="min-w-0 flex-1 space-y-1">
+              <FieldLabel htmlFor="bars-rating">
+                Учитывать в рейтинге
+              </FieldLabel>
+              <FieldDescription>
+                За работу считается балл из БАРС, а если там его ещё нет — из
+                таблицы преподавателя. Итоги и баллы за работы из таблицы увидят
+                все, остальные работы БАРС — только вы.
+              </FieldDescription>
+            </div>
+            <Switch
+              id="bars-rating"
+              checked={state.inRating}
+              disabled={switching}
+              onCheckedChange={rate}
+            />
+          </Field>
           {state.syncedAt ? (
             <p className="text-xs text-muted-foreground">
               Обновлено {fmtRelative(state.syncedAt)}, сверяем раз в три часа.
-              Видите только вы.
             </p>
           ) : null}
         </div>

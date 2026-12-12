@@ -61,6 +61,7 @@ func (h *Handler) myGrades(ctx context.Context, isu string) ([]models.MyGrade, e
 			InGroup:   models.Place{Rank: r.GroupRank, Size: r.GroupSize},
 			Site:      models.Place{Rank: r.SiteRank, Size: r.SiteSize},
 			ChangedAt: r.ChangedAt,
+			Bars:      r.Bars,
 		})
 	}
 	return out, nil
@@ -163,6 +164,7 @@ func (h *Handler) getGrades(w http.ResponseWriter, r *http.Request) {
 			Pending:   nonNilPending(row.Pending),
 			Labs:      sources[selected].Scheme.Labs(sources[selected].Columns, row.Details),
 			ChangedAt: row.ChangedAt,
+			Bars:      row.Bars,
 			Me:        user.ISU != "" && row.ISU == user.ISU,
 			Paid:      models.PaidISU(row.ISU),
 			Star:      models.ItmoStar(row.FullName),

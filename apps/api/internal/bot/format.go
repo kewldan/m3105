@@ -365,6 +365,9 @@ func gradesMessage(site string, lines []gradeLine, linked bool) string {
 	for _, l := range lines {
 		fmt.Fprintf(&sb, "\n<b>%s</b> — %s из %s (%s)\n", esc(l.Source.Label()), fmtScore(l.Row.Total), fmtScore(l.Source.MaxTotal), models.Mark(l.Row.Total, l.Source.MaxTotal, l.Source.PassFail))
 		fmt.Fprintf(&sb, "Место: %d из %d в группе, %d из %d на курсе\n", l.Row.GroupRank, l.Row.GroupSize, l.Row.CourseRank, l.Row.CourseSize)
+		if l.Row.Bars != nil {
+			sb.WriteString("С баллами из БАРС\n")
+		}
 		var parts []string
 		for _, col := range l.Source.Columns {
 			if v := l.Row.Parts[col.Key]; v != nil {

@@ -227,6 +227,9 @@ function tipsFor(
   let next: Tip | null = null;
   for (const u of unitsOf(source.columns)) {
     if (u.keys.some((k) => handled.has(k))) continue;
+    // Балл из БАРС — по другой шкале, с таблицей остальных его не сравнить.
+    if (!source.combined && u.keys.some((k) => me.bars?.[k] !== undefined))
+      continue;
     const mine = unitValue(me, u);
     if (mine === undefined) continue;
     const values = pool
@@ -553,7 +556,11 @@ export function buildInsight({
     }
   }
 
-  const tips = tipsFor(me, others, source, of, pick);
+  // Балл взят из БАРС: по столбцам таблицы не видно, что сдано, и советы
+  // досдать уже принятое только запутают.
+  const blind =
+    !source.combined && !!me.bars && Object.keys(me.parts ?? {}).length === 0;
+  const tips = blind ? [] : tipsFor(me, others, source, of, pick);
   const below = s.tier === "behind" || s.tier === "far";
   const tipsIntro = tips.length
     ? pick(
@@ -572,18 +579,20 @@ export function buildInsight({
             ],
       )
     : null;
-  const closing = tips.length
-    ? null
-    : below
-      ? pick([
-          "Явных хвостов не видно — баллы добираются на следующих работах.",
-          "Долгов по таблице нет: рывок нужен на ближайших работах.",
-        ])
-      : pick([
-          "Хвостов не видно — так держать.",
-          "Все текущие работы закрыты, придраться не к чему.",
-          "Долгов нет — просто продолжайте в том же духе.",
-        ]);
+  const closing = blind
+    ? "Балл посчитан по БАРС, а какие работы сданы, в таблице не видно."
+    : tips.length
+      ? null
+      : below
+        ? pick([
+            "Явных хвостов не видно — баллы добираются на следующих работах.",
+            "Долгов по таблице нет: рывок нужен на ближайших работах.",
+          ])
+        : pick([
+            "Хвостов не видно — так держать.",
+            "Все текущие работы закрыты, придраться не к чему.",
+            "Долгов нет — просто продолжайте в том же духе.",
+          ]);
 
   return {
     signature,

@@ -281,32 +281,94 @@ func (s *Store) ListGradeSourceIDsByISU(ctx context.Context, isu string) (map[in
 	return out, nil
 }
 
+// ratedRows are grade_rows as the rating counts them, with the BARS scores of
+// the students who let them in. BARS is the official record, but late: a work
+// graded there counts by BARS alone, whatever the sheet says, and the sheet
+// adds only what BARS does not have yet. So the total is the BARS one plus the
+// sheet's without the works BARS has graded. Which work is which says
+// GradeColumn.Bars; a sheet without it cannot be taken apart, and the larger
+// total counts. Every subject is out of 100 in both systems.
+//
+// bars holds what BARS scored: "total" and the sheet's columns that are one
+// BARS work each, with the maximums of BARS; NULL — all from the sheet. A
+// student without a row in the sheet gets one, except in a sheet of one group:
+// there it would be a stranger.
+const ratedRows = `(WITH b AS (
+		SELECT DISTINCT ON (src.id, l.isu) src.id AS source_id, src.members_only, l.isu, st.full_name, st.group_name,
+			g.total, g.max_total, g.columns, g.parts, COALESCE(g.changed_at, l.synced_at, l.created_at) AS changed_at
+		FROM bars_grades g
+		JOIN bars_links l ON l.user_id = g.user_id AND l.in_rating
+		JOIN users u ON u.id = l.user_id AND u.isu = l.isu
+		JOIN students st ON st.isu = l.isu
+		JOIN grade_sources src ON src.id = (` + barsSource + `)
+		WHERE g.total > 0
+		ORDER BY src.id, l.isu, g.total DESC
+	), cols AS (
+		SELECT f.id AS source_id, c->>'key' AS key, c->>'bars' AS work
+		FROM (SELECT g.id, ` + familyColumns + ` FROM grade_sources g WHERE g.id IN (SELECT source_id FROM b)) f
+		CROSS JOIN LATERAL jsonb_array_elements(f.columns) c
+		WHERE c->>'bars' <> ''
+	), works AS (
+		SELECT b.source_id, b.isu, cols.key, b.parts->(bc->>'key') AS score, bc->'max' AS max,
+			count(*) OVER (PARTITION BY b.source_id, b.isu, bc->>'key') = 1 AS single
+		FROM b JOIN cols ON cols.source_id = b.source_id
+		JOIN LATERAL jsonb_array_elements(b.columns) bc ON bc->>'label' = cols.work
+		WHERE b.parts->>(bc->>'key') IS NOT NULL
+	), m AS (
+		SELECT b.source_id, b.members_only, b.isu, b.full_name, b.group_name, b.total, b.changed_at,
+			EXISTS (SELECT 1 FROM cols WHERE cols.source_id = b.source_id) AS mapped,
+			ARRAY(SELECT DISTINCT w.key FROM works w WHERE w.source_id = b.source_id AND w.isu = b.isu) AS keys,
+			COALESCE((SELECT jsonb_object_agg(w.key, w.score) FROM works w
+				WHERE w.source_id = b.source_id AND w.isu = b.isu AND w.single), '{}') AS parts,
+			COALESCE((SELECT jsonb_object_agg(w.key, w.max) FROM works w
+				WHERE w.source_id = b.source_id AND w.isu = b.isu AND w.single), '{}')
+				|| jsonb_build_object('total', b.max_total) AS bars
+		FROM b
+	)
+	SELECT r.source_id, r.row_key, r.isu, r.full_name, r.group_name,
+		CASE WHEN m.mapped THEN round((m.total + GREATEST(r.total - COALESCE((SELECT sum((r.parts->>k)::float8)
+				FROM unnest(m.keys) k), 0), 0))::numeric, 2)::float8
+			ELSE GREATEST(r.total, m.total) END AS total,
+		r.parts || COALESCE(m.parts, '{}') AS parts, r.details, r.pending - COALESCE(m.keys, '{}') AS pending,
+		CASE WHEN m.mapped OR m.total > r.total THEN GREATEST(r.changed_at, m.changed_at) ELSE r.changed_at END AS changed_at,
+		CASE WHEN m.mapped OR m.total > r.total THEN m.bars END AS bars
+	FROM grade_rows r LEFT JOIN m ON m.source_id = r.source_id AND m.isu = r.isu
+	UNION ALL
+	SELECT m.source_id, 'bars:' || m.isu, m.isu, m.full_name, m.group_name, m.total, m.parts,
+		'{}'::jsonb, '{}'::jsonb, m.changed_at, m.bars
+	FROM m WHERE NOT m.members_only
+		AND NOT EXISTS (SELECT 1 FROM grade_rows r WHERE r.source_id = m.source_id AND r.isu = m.isu))`
+
 // RatedRow is a grade row with the site account it belongs to, if any.
 type RatedRow struct {
 	models.GradeRow
-	UserID    *int64  `db:"user_id"`
-	UserName  *string `db:"user_name"`
-	UserPhoto *string `db:"user_photo"`
-	UserGroup *string `db:"user_group"`
+	// Bars are the parts scored by BARS, see ratedRows.
+	Bars      map[string]float64 `db:"bars"`
+	UserID    *int64             `db:"user_id"`
+	UserName  *string            `db:"user_name"`
+	UserPhoto *string            `db:"user_photo"`
+	UserGroup *string            `db:"user_group"`
 }
 
 // ListGradeRows returns a source's rows, best first.
 func (s *Store) ListGradeRows(ctx context.Context, sourceID int64) ([]RatedRow, error) {
 	return many[RatedRow](ctx, s.db, `SELECT r.source_id, r.row_key, r.isu, r.full_name, r.group_name, r.total, r.parts, r.details, r.pending, r.changed_at,
-		u.id AS user_id, `+userNameExpr+` AS user_name, `+userPhotoExpr+` AS user_photo, u.group_name AS user_group
-		FROM grade_rows r LEFT JOIN users u ON u.isu = r.isu AND r.isu <> ''
+		r.bars, u.id AS user_id, `+userNameExpr+` AS user_name, `+userPhotoExpr+` AS user_photo, u.group_name AS user_group
+		FROM `+ratedRows+` r LEFT JOIN users u ON u.isu = r.isu AND r.isu <> ''
 		WHERE r.source_id = $1 ORDER BY r.total DESC, r.full_name`, sourceID)
 }
 
 // MyGradeRow is a student's row with places in the course, group and site.
 type MyGradeRow struct {
 	models.GradeRow
-	CourseRank int `db:"course_rank"`
-	CourseSize int `db:"course_size"`
-	GroupRank  int `db:"group_rank"`
-	GroupSize  int `db:"group_size"`
-	SiteRank   int `db:"site_rank"`
-	SiteSize   int `db:"site_size"`
+	// Bars are the parts scored by BARS, see ratedRows.
+	Bars       map[string]float64 `db:"bars"`
+	CourseRank int                `db:"course_rank"`
+	CourseSize int                `db:"course_size"`
+	GroupRank  int                `db:"group_rank"`
+	GroupSize  int                `db:"group_size"`
+	SiteRank   int                `db:"site_rank"`
+	SiteSize   int                `db:"site_size"`
 }
 
 // ListGradesByISU returns the student's rows in enabled sources with their places.
@@ -314,21 +376,21 @@ func (s *Store) ListGradesByISU(ctx context.Context, isu string) ([]MyGradeRow, 
 	if isu == "" {
 		return []MyGradeRow{}, nil
 	}
-	return many[MyGradeRow](ctx, s.db, `WITH ranked AS (
+	return many[MyGradeRow](ctx, s.db, `WITH rated AS MATERIALIZED (SELECT * FROM `+ratedRows+` t), ranked AS (
 			SELECT r.*,
 				rank() OVER (PARTITION BY r.source_id ORDER BY r.total DESC) AS course_rank,
 				count(*) OVER (PARTITION BY r.source_id) AS course_size,
 				rank() OVER (PARTITION BY r.source_id, r.group_name ORDER BY r.total DESC) AS group_rank,
 				count(*) OVER (PARTITION BY r.source_id, r.group_name) AS group_size
-			FROM grade_rows r
+			FROM rated r
 		), site AS (
 			SELECT r.source_id, r.row_key,
 				rank() OVER (PARTITION BY r.source_id ORDER BY r.total DESC) AS site_rank,
 				count(*) OVER (PARTITION BY r.source_id) AS site_size
-			FROM grade_rows r JOIN users u ON u.isu = r.isu WHERE r.isu <> ''
+			FROM rated r JOIN users u ON u.isu = r.isu WHERE r.isu <> ''
 		)
 		SELECT k.source_id, k.row_key, k.isu, k.full_name, k.group_name, k.total, k.parts, k.details, k.pending, k.changed_at,
-			k.course_rank, k.course_size, k.group_rank, k.group_size,
+			k.bars, k.course_rank, k.course_size, k.group_rank, k.group_size,
 			COALESCE(site.site_rank, 0) AS site_rank, COALESCE(site.site_size, 0) AS site_size
 		FROM ranked k JOIN grade_sources g ON g.id = k.source_id
 		LEFT JOIN site ON site.source_id = k.source_id AND site.row_key = k.row_key

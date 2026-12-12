@@ -426,6 +426,18 @@ function RatingList({
                     вы
                   </span>
                 ) : null}
+                {r.bars ? (
+                  <span
+                    className="hidden shrink-0 rounded-full bg-violet-500/15 px-1.5 sm:inline text-[10px] font-semibold text-violet-700 dark:text-violet-300"
+                    title={
+                      source.combined
+                        ? "Часть предметов — по БАРС"
+                        : "Есть баллы из БАРС"
+                    }
+                  >
+                    БАРС
+                  </span>
+                ) : null}
               </span>
               <span
                 className={cn(
@@ -458,8 +470,14 @@ function RatingList({
                         r.parts[col.key]
                           ? "bg-muted text-foreground"
                           : "text-muted-foreground/50",
+                        r.bars?.[col.key] !== undefined &&
+                          "bg-violet-500/15 text-violet-700 dark:text-violet-300",
                       )}
-                      title={col.label}
+                      title={
+                        r.bars?.[col.key] !== undefined
+                          ? `${col.label}: из БАРС`
+                          : col.label
+                      }
                     >
                       {fmtScore(r.parts[col.key])}
                     </span>
@@ -489,8 +507,19 @@ function RatingList({
                   columns={source.columns.filter((c) => !(c.key in r.labs))}
                   parts={r.parts}
                   pending={r.pending}
+                  bars={source.combined ? undefined : r.bars}
                   color={source.subjectColor}
                 />
+                {r.bars ? (
+                  <p className="text-xs text-muted-foreground text-pretty">
+                    {source.combined
+                      ? `Из БАРС: ${source.columns
+                          .filter((c) => r.bars?.[c.key] !== undefined)
+                          .map((c) => c.label)
+                          .join(", ")}.`
+                      : "За работы, оценённые в БАРС, считается балл оттуда, остальное — из таблицы."}
+                  </p>
+                ) : null}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs text-muted-foreground">
                     Баллы менялись {fmtRelative(r.changedAt)}

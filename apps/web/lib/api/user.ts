@@ -65,6 +65,9 @@ export const userApi = {
   bars: () => apiClient<BarsState>("/me/bars"),
   barsConnect: (body: { link: string } | { login: string; password: string }) =>
     apiClient<BarsState>("/me/bars", { method: "POST", body }),
+  /** Пустить баллы БАРС в общий рейтинг или убрать. */
+  barsRating: (inRating: boolean) =>
+    apiClient<BarsState>("/me/bars", { method: "PUT", body: { inRating } }),
   barsDisconnect: () => apiClient<BarsState>("/me/bars", { method: "DELETE" }),
   deletePasskey: (id: string) =>
     apiClient<MeResponse>(`/me/passkeys/${encodeURIComponent(id)}`, {

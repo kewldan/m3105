@@ -127,6 +127,12 @@ func (b *courseBoard) rows(ctx context.Context, h *Handler, isu string) ([]model
 			total := row.Total
 			e.Parts[col] = &total
 			e.Total += total
+			if most, ok := row.Bars["total"]; ok {
+				if e.Bars == nil {
+					e.Bars = map[string]float64{}
+				}
+				e.Bars[col] = most
+			}
 			if row.ChangedAt.After(e.ChangedAt) {
 				e.ChangedAt = row.ChangedAt
 			}

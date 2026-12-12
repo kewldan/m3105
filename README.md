@@ -38,6 +38,7 @@ Postgres, миграции — goose (`apps/api/internal/db/migrations`). Диа
 erDiagram
     comments ||--o{ attachments : "comment_id"
     users ||--o{ attachments : "user_id"
+    subjects ||--o{ bars_grades : "subject_id"
     bars_links ||--o{ bars_grades : "user_id"
     users ||--o{ bars_links : "user_id"
     labs ||--o{ bot_announced_labs : "lab_id"
@@ -102,6 +103,7 @@ erDiagram
 erDiagram
     comments ||--o{ attachments : "comment_id"
     users ||--o{ attachments : "user_id"
+    subjects ||--o{ bars_grades : "subject_id"
     bars_links ||--o{ bars_grades : "user_id"
     users ||--o{ bars_links : "user_id"
     labs ||--o{ bot_announced_labs : "lab_id"
@@ -171,6 +173,7 @@ erDiagram
         float8 notified_total
         jsonb notified_parts
         text notified_mark
+        int8 subject_id FK "может быть пустым"
     }
     bars_links {
         int8 user_id PK
@@ -182,6 +185,7 @@ erDiagram
         timestamptz synced_at "может быть пустым"
         text sync_error
         timestamptz created_at
+        bool in_rating
     }
     bot_announced_labs {
         int8 lab_id PK

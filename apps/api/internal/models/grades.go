@@ -24,6 +24,9 @@ type GradeColumn struct {
 	SourceID int64 `json:"sourceId,omitempty"`
 	// Pending is where the column's score waits before the teacher counts it.
 	Pending *GradePending `json:"pending,omitempty"`
+	// Bars is the title of the same work in BARS, letter for letter; empty —
+	// BARS has no such work. Columns with one title are parts of one BARS work.
+	Bars string `json:"bars,omitempty"`
 }
 
 // GradePending points at a score the teacher has graded but not counted yet:
@@ -166,6 +169,7 @@ func (in *GradeSourceInput) Validate() error {
 		c.Header = strings.TrimSpace(c.Header)
 		c.Label = strings.TrimSpace(c.Label)
 		c.Key = strings.ToLower(strings.TrimSpace(c.Key))
+		c.Bars = strings.TrimSpace(c.Bars)
 		c.SourceID = 0
 		if c.Key == "" {
 			c.Key = fmt.Sprintf("c%d", i+1)
@@ -242,6 +246,10 @@ type GradeEntry struct {
 	// User is the site account the row belongs to.
 	User *PublicUser `json:"user"`
 	Me   bool        `json:"me"`
+	// Bars are the parts scored by BARS instead of the sheet, with the most
+	// each gives there: "total" and the works in a subject's rating, subjects
+	// in the course's.
+	Bars map[string]float64 `json:"bars,omitempty"`
 }
 
 // GradeSourceSummary is a source as students see it.
@@ -309,6 +317,8 @@ type MyGrade struct {
 	// Site is the place among students registered on the site.
 	Site      Place     `json:"site"`
 	ChangedAt time.Time `json:"changedAt"`
+	// Bars are the parts scored by BARS, see GradeEntry.
+	Bars map[string]float64 `json:"bars,omitempty"`
 }
 
 // GradeSyncResult reports what a sync found.

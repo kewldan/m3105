@@ -227,7 +227,7 @@ export function Profile({
       {me.user.approved ? (
         <StaggerItem className="lg:col-span-3">
           <GradesCard me={me} />
-          <BarsCard grades={me.grades} />
+          <BarsCard grades={me.grades} onChange={refresh} />
         </StaggerItem>
       ) : (
         <StaggerItem className="lg:col-span-3">

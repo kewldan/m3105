@@ -17,8 +17,9 @@ import (
 // RunBarsSync keeps the BARS scores fresh until ctx ends.
 func (h *Handler) RunBarsSync(ctx context.Context) { h.bars.Run(ctx) }
 
-// barsState is what the student sees about their own BARS account. Scores of
-// BARS are personal: no other endpoint returns them.
+// barsState is what the student sees about their own BARS account. The scores
+// are personal: others see only a subject's total, in the rating, and only
+// when the student lets them in.
 func (h *Handler) barsState(ctx context.Context, user models.User) (models.BarsState, error) {
 	st := models.BarsState{Enabled: h.bars.Open(user.ISU), Grades: []models.BarsGrade{}}
 	if !st.Enabled {
@@ -31,7 +32,7 @@ func (h *Handler) barsState(ctx context.Context, user models.User) (models.BarsS
 	if err != nil {
 		return st, err
 	}
-	st.Linked, st.SyncedAt, st.SyncError = true, link.SyncedAt, link.SyncError
+	st.Linked, st.SyncedAt, st.SyncError, st.InRating = true, link.SyncedAt, link.SyncError, link.InRating
 	st.Grades, err = h.store.ListBarsGrades(ctx, user.ID)
 	return st, err
 }
@@ -98,6 +99,24 @@ func (h *Handler) connectBars(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
+		httpx.Fail(w, err)
+		return
+	}
+	h.respondBars(w, r, user)
+}
+
+// rateBars lets the student's BARS scores into the public rating or takes them out.
+func (h *Handler) rateBars(w http.ResponseWriter, r *http.Request) {
+	user, ok := h.barsUser(w, r)
+	if !ok {
+		return
+	}
+	var in models.BarsRatingInput
+	if err := httpx.Decode(r, &in); err != nil {
+		httpx.Fail(w, err)
+		return
+	}
+	if err := h.store.SetBarsInRating(r.Context(), user.ID, in.InRating); err != nil {
 		httpx.Fail(w, err)
 		return
 	}

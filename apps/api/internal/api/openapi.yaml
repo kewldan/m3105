@@ -1165,6 +1165,13 @@ components:
         stream: { type: integer, description: "Только в рейтинге курса: поток группы по списку курса; нет — неизвестен" }
         paid: { type: boolean, description: "Номер ИСУ из диапазона платного приказа — догадка по нумерации, не данные университета; нет — не платник или неизвестно" }
         star: { type: boolean, description: "Победитель ITMO.Stars — по фамилии и имени из списка победителей" }
+        bars:
+          type: object
+          description: >-
+            Что посчитано по БАРС, а не по таблице, и максимум за это в БАРС: в рейтинге предмета — `total` и ключи
+            работ из `columns`, в рейтинге курса — ключи предметов. Максимум работы в БАРС бывает не таким, как в
+            `columns`. Поля нет, если всё взято из таблиц
+          additionalProperties: { type: number }
       required: [name, group, total, parts, pending, labs, changedAt, user, me]
 
     GradeLab:

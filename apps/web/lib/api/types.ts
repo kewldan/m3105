@@ -572,6 +572,8 @@ export type BarsGrade = {
   parts: GradeParts;
   /** When a teacher last changed a mark, by BARS; null without marks. */
   changedAt: string | null;
+  /** The rating the score goes to; null when the subject has none. */
+  sourceId: number | null;
 };
 
 /** The student's own BARS account: GET /me/bars, nobody else sees it. */
@@ -581,6 +583,8 @@ export type BarsState = {
   linked: boolean;
   /** Null until the first sync finishes. */
   syncedAt: string | null;
+  /** The scores take part in the public rating. */
+  inRating: boolean;
   syncError: string;
   grades: BarsGrade[];
 };
@@ -606,6 +610,8 @@ export type MyGrade = {
   /** Among students registered on the site. */
   site: Place;
   changedAt: string;
+  /** The parts scored by BARS with their maximums there, as in GradeEntry. */
+  bars?: GradeEntry["bars"];
 };
 
 /**
@@ -617,6 +623,8 @@ export type GradePending = { tab: string; header: string; done: string };
 export type AdminGradeColumn = GradeColumn & {
   header: string;
   pending?: GradePending;
+  /** The title of the same work in BARS. */
+  bars?: string;
 };
 
 /**

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/kewldan/edu3105/apps/api/internal/bars"
+	"github.com/kewldan/edu3105/apps/api/internal/models"
 	"github.com/kewldan/edu3105/apps/api/internal/store"
 )
 
@@ -254,4 +255,136 @@ func TestBars(t *testing.T) {
 	if err := store.New(testPool).PurgeBarsLinks(ctx); err != nil || count() != 0 {
 		t.Errorf("чужой аккаунт БАРС остался: %v", err)
 	}
+}
+
+// Рейтинг: оценённая в БАРС работа считается только по БАРС, остальное добавляет таблица;
+// без согласия БАРС в рейтинг не идёт.
+func TestBarsRating(t *testing.T) {
+	ctx := context.Background()
+	admin := newClient(t).bearer(testAPIToken)
+	admin.do("POST", "/api/v1/admin/students/import", map[string]string{"text": barsStudent + "\tБарсова Вера Ильинична\tM3181\t8"}, 200)
+	header := ",ФИО,Итог,ИСУ\n"
+	setFakeTab("11", header+`1,Чужаков Пётр Ильич,20,985002`+"\n")
+	setFakeTab("12", header)
+	setFakeTab("13", "Вкладка,Среднее\n1,2\n")
+	addSource := func(subject string, membersOnly bool) int64 {
+		subj := admin.do("POST", "/api/v1/admin/subjects", map[string]any{"name": subject, "color": "blue"}, 201)
+		id := int64(subj["id"].(float64))
+		t.Cleanup(func() { admin.do("DELETE", fmt.Sprintf("/api/v1/admin/subjects/%d", id), nil, 200) })
+		src := admin.do("POST", "/api/v1/admin/grade-sources", map[string]any{"subjectId": id, "membersOnly": membersOnly,
+			"spreadsheet": "https://docs.google.com/spreadsheets/d/1RPnkkIYz1yWKvegiurVcmc-UIvRXBZZ7OqjRtw_gI9E/edit",
+			"syncHours":   3, "enabled": true, "nameColumn": "ФИО", "idColumn": "ИСУ", "totalColumn": "Итог"}, 201)
+		return int64(src["id"].(float64))
+	}
+	source := addSource("Матан", false)
+	addSource("Физика", false) // рейтингу курса нужны хотя бы два предмета
+	sync := func() { admin.do("POST", fmt.Sprintf("/api/v1/admin/grade-sources/%d/sync", source), nil, 200) }
+	sync()
+
+	fakeBars.Lock()
+	fakeBars.mark = 34
+	fakeBars.Unlock()
+	vera := claimAs(t, "Вера Рейтингова", "Барсова Вера Ильинична")
+	vera.do("POST", "/api/v1/me/bars", barsLink(barsToken), 200)
+	st := waitBars(t, vera, func(st map[string]any) bool { return st["syncedAt"] != nil })
+	if st["inRating"] != false || st["grades"].([]any)[0].(map[string]any)["sourceId"] != float64(source) {
+		t.Fatalf("состояние: %v", st)
+	}
+
+	// find ищет Веру в рейтинге глазами гостя.
+	find := func(id int64) map[string]any {
+		for _, r := range newClient(t).do("GET", fmt.Sprintf("/api/v1/grades?source=%d", id), nil, 200)["rows"].([]any) {
+			if r := r.(map[string]any); r["name"] == "Барсова Вера" {
+				return r
+			}
+		}
+		return nil
+	}
+	if find(source) != nil || find(-1) != nil {
+		t.Fatal("баллы БАРС в рейтинге без согласия")
+	}
+	if st = vera.do("PUT", "/api/v1/me/bars", map[string]bool{"inRating": true}, 200); st["inRating"] != true {
+		t.Fatalf("не включилось: %v", st)
+	}
+
+	// В таблице строки нет: балл БАРС как есть; работы наружу не уходят.
+	r := find(source)
+	if r == nil || r["total"] != 34.0 || len(r["parts"].(map[string]any)) != 0 || fmt.Sprint(r["bars"]) != "map[total:100]" {
+		t.Fatalf("строка по БАРС: %v", r)
+	}
+	if c := find(-1); c == nil || c["total"] != 34.0 || c["parts"].(map[string]any)["matan"] != 34.0 || fmt.Sprint(c["bars"]) != "map[matan:100]" {
+		t.Errorf("рейтинг курса: %v", c)
+	}
+	mine := vera.do("GET", "/api/v1/me", nil, 200)["grades"].([]any)
+	if len(mine) != 1 || mine[0].(map[string]any)["total"] != 34.0 || fmt.Sprint(mine[0].(map[string]any)["course"]) != "map[rank:1 size:2]" {
+		t.Errorf("места в профиле: %v", mine)
+	}
+
+	// Какая работа какая, не сказано: больший итог, а не сумма.
+	sheet := func(total, kr1, kr2, rgr string) {
+		t.Helper()
+		setFakeTab("11", ",ФИО,Итог,ИСУ,КР1,КР2,РГР\n1,Чужаков Пётр Ильич,20,985002,20,,\n2,Барсова Вера Ильинична,"+
+			strings.Join([]string{total, barsStudent, kr1, kr2, rgr}, ",")+"\n")
+		sync()
+	}
+	for total, want := range map[string]float64{"20": 34, "60": 60} {
+		sheet(total, total, "", "")
+		if r := find(source); r["total"] != want || (r["bars"] != nil) != (want == 34) {
+			t.Errorf("в таблице %s: %v", total, r)
+		}
+	}
+
+	setColumns := func(kr2 string) {
+		t.Helper()
+		if _, err := testPool.Exec(ctx, `UPDATE grade_sources SET columns = $2 WHERE id = $1`, source, []models.GradeColumn{
+			{Key: "kr1", Label: "КР 1", Header: "КР1", Max: 70, Bars: "КР"},
+			{Key: "kr2", Label: "КР 2", Header: "КР2", Max: 70, Bars: kr2},
+			{Key: "rgr", Label: "РГР", Header: "РГР", Max: 20},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		name, kr2          string // какой работе БАРС соответствует вторая КР
+		total, k1, k2, rgr string
+		want               float64
+		parts, bars        string
+	}{
+		{"в БАРС меньше — верим БАРС", "", "50", "50", "", "", 34, "map[kr1:34 kr2:<nil> rgr:<nil>]", "map[kr1:60 total:100]"},
+		{"новая работа прибавляется", "", "65", "50", "", "15", 49, "map[kr1:34 kr2:<nil> rgr:15]", "map[kr1:60 total:100]"},
+		{"в таблице работы ещё нет", "", "15", "", "", "15", 49, "map[kr1:34 kr2:<nil> rgr:15]", "map[kr1:60 total:100]"},
+		{"две части одной работы", "КР", "65", "20", "30", "15", 49, "map[kr1:20 kr2:30 rgr:15]", "map[total:100]"},
+	} {
+		setColumns(c.kr2)
+		sheet(c.total, c.k1, c.k2, c.rgr)
+		if r := find(source); r["total"] != c.want || fmt.Sprint(r["parts"]) != c.parts || fmt.Sprint(r["bars"]) != c.bars {
+			t.Errorf("%s: %v", c.name, r)
+		}
+	}
+	// Чужая строка остаётся по таблице.
+	for _, r := range newClient(t).do("GET", fmt.Sprintf("/api/v1/grades?source=%d", source), nil, 200)["rows"].([]any) {
+		if r := r.(map[string]any); r["name"] == "Чужаков Пётр" && (r["total"] != 20.0 || r["bars"] != nil) {
+			t.Errorf("чужая строка: %v", r)
+		}
+	}
+
+	// Таблица одной группы чужих не принимает.
+	setFakeTab("11", header+`1,Чужаков Пётр Ильич,20,985002`+"\n")
+	sync()
+	if _, err := testPool.Exec(ctx, `UPDATE grade_sources SET members_only = true WHERE id = $1`, source); err != nil {
+		t.Fatal(err)
+	}
+	if mine = vera.do("GET", "/api/v1/me", nil, 200)["grades"].([]any); len(mine) != 0 {
+		t.Errorf("строка в таблице чужой группы: %v", mine)
+	}
+	if _, err := testPool.Exec(ctx, `UPDATE grade_sources SET members_only = false WHERE id = $1`, source); err != nil {
+		t.Fatal(err)
+	}
+
+	vera.do("PUT", "/api/v1/me/bars", map[string]bool{"inRating": false}, 200)
+	if find(source) != nil {
+		t.Error("выключенные баллы остались в рейтинге")
+	}
+	vera.do("DELETE", "/api/v1/me/bars", nil, 200)
+	admin.do("DELETE", fmt.Sprintf("/api/v1/admin/users/%d/student", userIDByName(t, admin, "Вера Барсова")), nil, 200)
 }

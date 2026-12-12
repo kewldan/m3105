@@ -18,7 +18,9 @@ type BarsLink struct {
 	Period   string     `db:"period"`
 	SyncedAt *time.Time `db:"synced_at"`
 	// SyncError is a message for the student; empty after a good sync.
-	SyncError string    `db:"sync_error"`
+	SyncError string `db:"sync_error"`
+	// InRating: the student lets their BARS scores into the public rating.
+	InRating  bool      `db:"in_rating"`
 	CreatedAt time.Time `db:"created_at"`
 }
 
@@ -36,6 +38,14 @@ type BarsGrade struct {
 	Parts   map[string]*float64 `db:"parts" json:"parts"`
 	// ChangedAt is when a teacher last changed a mark, by BARS; null without marks.
 	ChangedAt *time.Time `db:"changed_at" json:"changedAt"`
+	SubjectID *int64     `db:"subject_id" json:"-"`
+	// SourceID is the rating the score goes to; null — the subject has none.
+	SourceID *int64 `db:"source_id" json:"sourceId"`
+}
+
+// BarsRatingInput switches the student's BARS scores in the rating.
+type BarsRatingInput struct {
+	InRating bool `json:"inRating"`
 }
 
 // BarsState is the BARS block of the student's own profile.
@@ -44,7 +54,9 @@ type BarsState struct {
 	Enabled bool `json:"enabled"`
 	Linked  bool `json:"linked"`
 	// SyncedAt is null until the first sync finishes.
-	SyncedAt  *time.Time  `json:"syncedAt"`
+	SyncedAt *time.Time `json:"syncedAt"`
+	// InRating: the scores take part in the public rating.
+	InRating  bool        `json:"inRating"`
 	SyncError string      `json:"syncError"`
 	Grades    []BarsGrade `json:"grades"`
 }

@@ -88,11 +88,14 @@ function GradeRow({ g }: { g: MyGrade }) {
           columns={g.source.columns.filter((c) => !(c.key in g.labs))}
           parts={g.parts}
           pending={g.pending}
+          bars={g.bars}
           color={g.source.subjectColor}
         />
         <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
           <span>Менялись {fmtRelative(g.changedAt)}</span>
-          {g.source.syncedAt ? (
+          {g.bars ? (
+            <span>с баллами из БАРС</span>
+          ) : g.source.syncedAt ? (
             <span>сверено с таблицей {fmtRelative(g.source.syncedAt)}</span>
           ) : null}
           <Link

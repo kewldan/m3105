@@ -145,7 +145,8 @@ func gradeOf(planID int64, name string, j *bars.StudentJournal, isu string) (mod
 	}
 	marks := j.Students[i].Marks
 	byCheckpoint := map[int64]*float64{}
-	g := models.BarsGrade{PlanID: planID, Name: strings.Join(strings.Fields(name), " "), Columns: []models.GradeColumn{}, Parts: map[string]*float64{}}
+	// Предмет всегда из 100, даже если точки плана пока дают меньше (90 у матана).
+	g := models.BarsGrade{PlanID: planID, MaxTotal: 100, Name: strings.Join(strings.Fields(name), " "), Columns: []models.GradeColumn{}, Parts: map[string]*float64{}}
 	changed := func(m bars.Mark) {
 		if at := m.UpdatedAt; m.Mark != nil && !at.IsZero() && (g.ChangedAt == nil || at.After(*g.ChangedAt)) {
 			g.ChangedAt = &at
@@ -163,7 +164,6 @@ func gradeOf(planID int64, name string, j *bars.StudentJournal, isu string) (mod
 	}
 	plan := j.Headers.Plan
 	for _, c := range plan.RegularCheckpoints {
-		g.MaxTotal += c.MaxGrade
 		// У группы точек баллы стоят у вложенных; свой балл группы — если он есть.
 		if v := byCheckpoint[c.ID]; len(c.SubCheckpoints) == 0 || v != nil {
 			add(checkpointKey(c.ID), checkpointLabel(c), c.MaxGrade, v)
@@ -173,7 +173,6 @@ func gradeOf(planID int64, name string, j *bars.StudentJournal, isu string) (mod
 		}
 	}
 	if c := plan.FinalCheckpoint; c != nil {
-		g.MaxTotal += c.MaxGrade
 		var v *float64
 		if marks.Final != nil {
 			v = marks.Final.Mark
@@ -184,9 +183,6 @@ func gradeOf(planID int64, name string, j *bars.StudentJournal, isu string) (mod
 	if marks.Additional != nil && marks.Additional.Mark != nil {
 		changed(*marks.Additional)
 		add(extraKey, "Дополнительные баллы", 0, marks.Additional.Mark)
-	}
-	if g.MaxTotal <= 0 {
-		g.MaxTotal = 100
 	}
 	if marks.Total != nil {
 		g.Total = math.Round(*marks.Total*100) / 100

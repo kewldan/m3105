@@ -192,6 +192,7 @@ func (h *Handler) Router() http.Handler {
 			// Личные баллы из БАРС; отвязать аккаунт можно всегда.
 			r.Get("/bars", h.getMyBars)
 			r.With(h.requireApproved).Post("/bars", h.connectBars)
+			r.With(h.requireApproved).Put("/bars", h.rateBars)
 			r.Delete("/bars", h.disconnectBars)
 		})
 

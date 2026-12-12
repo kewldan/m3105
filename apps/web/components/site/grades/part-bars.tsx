@@ -1,5 +1,6 @@
 import type {
   GradeColumn,
+  GradeEntry,
   GradeParts,
   GradePendingParts,
   SubjectColor,
@@ -13,22 +14,27 @@ import { cn } from "@/lib/utils";
  * student's tab (another stream with other labs) have no key in `parts` and
  * are left out; an empty cell is null and shows as «—». A score graded but
  * not yet counted (`pending`, e.g. homework before its defence) shows next to
- * the counted one and as a pale stretch of the bar.
+ * the counted one and as a pale stretch of the bar. `bars` are the works scored
+ * by BARS: the maximum there may differ from the sheet's.
  */
 export function PartBars({
   columns,
   parts,
   pending = {},
+  bars,
   color,
   className,
 }: {
   columns: GradeColumn[];
   parts: GradeParts;
   pending?: GradePendingParts;
+  bars?: GradeEntry["bars"];
   color: SubjectColor | "";
   className?: string;
 }) {
-  const present = columns.filter((col) => col.key in parts);
+  const present = columns
+    .filter((col) => col.key in parts)
+    .map((col) => ({ ...col, max: bars?.[col.key] ?? col.max }));
   if (present.length === 0) return null;
   return (
     <ul className={cn("grid gap-x-4 gap-y-2 sm:grid-cols-2", className)}>
@@ -48,6 +54,12 @@ export function PartBars({
             <div className="flex items-baseline justify-between gap-2 text-xs">
               <span className="truncate text-muted-foreground">
                 {col.label}
+                {bars?.[col.key] !== undefined ? (
+                  <span className="text-violet-700 dark:text-violet-300">
+                    {" "}
+                    · БАРС
+                  </span>
+                ) : null}
               </span>
               <span className="flex shrink-0 items-baseline gap-1.5 font-medium tabular-nums">
                 {wait != null ? (

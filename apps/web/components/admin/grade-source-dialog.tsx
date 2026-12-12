@@ -30,14 +30,18 @@ import type {
 
 /**
  * Columns as "ключ; заголовок; подпись; максимум", one per line, and for a
- * score that waits for defence "; вкладка; столбец; флаг" after them.
+ * score that waits for defence "; вкладка; столбец; флаг" after them. The
+ * last cell may name the same work in BARS: "БАРС=Документирование".
  */
+const BARS_CELL = "БАРС=";
+
 function columnsToText(columns: AdminGradeColumn[]): string {
   return columns
     .map((c) => {
       const cells = [c.key, c.header, c.label, c.max || ""];
       if (c.pending)
         cells.push(c.pending.tab, c.pending.header, c.pending.done);
+      if (c.bars) cells.push(`${BARS_CELL}${c.bars}`);
       return cells.join("; ");
     })
     .join("\n");
@@ -47,6 +51,10 @@ function parseColumns(text: string): AdminGradeColumn[] | string {
   const out: AdminGradeColumn[] = [];
   const lines = text.split("\n").filter((l) => l.trim());
   for (const [i, line] of lines.entries()) {
+    const cells = line.split(";").map((s) => s.trim());
+    const bars = cells.at(-1)?.startsWith(BARS_CELL)
+      ? cells.pop()?.slice(BARS_CELL.length).trim()
+      : "";
     const [
       key = "",
       header = "",
@@ -55,7 +63,7 @@ function parseColumns(text: string): AdminGradeColumn[] | string {
       tab = "",
       pendingHeader = "",
       done = "",
-    ] = line.split(";").map((s) => s.trim());
+    ] = cells;
     if (!header) return `Строка ${i + 1}: нет заголовка столбца`;
     const n = max === "" ? 0 : Number(max.replace(",", "."));
     if (!Number.isFinite(n) || n < 0)
@@ -68,6 +76,7 @@ function parseColumns(text: string): AdminGradeColumn[] | string {
       label: label || header,
       max: n,
       ...(tab ? { pending: { tab, header: pendingHeader, done } } : {}),
+      ...(bars ? { bars } : {}),
     });
   }
   return out;
@@ -419,7 +428,7 @@ export function GradeSourceDialog({
         <FormField
           label="Разбивка"
           htmlFor="gs-columns"
-          description="По строке на столбец: ключ; заголовок в таблице; подпись на сайте; максимум. Максимум, если в таблице есть строка «max…», при синке берётся оттуда. Ключ не меняйте — по нему бот сравнивает старые и новые баллы. Если работу проверяют на отдельной вкладке, а в сводную балл попадает только после защиты, допишите «; вкладка; столбец с баллом; столбец-флаг» (в ДМ — «; HW2; S; D»): пока флаг не TRUE, сайт покажет балл с пометкой «не засчитано», в итог он не войдёт."
+          description="По строке на столбец: ключ; заголовок в таблице; подпись на сайте; максимум. Максимум, если в таблице есть строка «max…», при синке берётся оттуда. Ключ не меняйте — по нему бот сравнивает старые и новые баллы. Если работу проверяют на отдельной вкладке, а в сводную балл попадает только после защиты, допишите «; вкладка; столбец с баллом; столбец-флаг» (в ДМ — «; HW2; S; D»): пока флаг не TRUE, сайт покажет балл с пометкой «не засчитано», в итог он не войдёт. В конце строки можно указать, как эта работа называется в БАРС, буква в букву: «; БАРС=Документирование». У привязавших БАРС её балл берётся оттуда, даже если в таблице больше; одинаковое название у нескольких столбцов — они части одной работы."
           error={errors.columns?.message}
         >
           <Textarea

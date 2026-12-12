@@ -265,21 +265,61 @@ func gradeChangeMessage(site string, c store.GradeChange) string {
 		return ""
 	}
 	var sb strings.Builder
-	title := esc(gradeTitle(c.Title, c.SubjectName))
-	switch {
-	case math.Abs(diff) < 0.005:
-		fmt.Fprintf(&sb, "📝 <b>%s</b>: <b>%s</b>", title, fmtScore(c.Total))
-	case diff > 0:
-		fmt.Fprintf(&sb, "📈 <b>%s</b>: %s → <b>%s</b> (+%s)", title, fmtScore(c.NotifiedTotal), fmtScore(c.Total), fmtScore(diff))
-	default:
-		fmt.Fprintf(&sb, "📉 <b>%s</b>: %s → <b>%s</b> (−%s)", title, fmtScore(c.NotifiedTotal), fmtScore(c.Total), fmtScore(-diff))
-	}
-	sb.WriteString("\n")
+	sb.WriteString(totalLine(gradeTitle(c.Title, c.SubjectName), c.NotifiedTotal, c.Total) + "\n")
 	for _, l := range lines {
 		sb.WriteString(l + "\n")
 	}
 	fmt.Fprintf(&sb, "\n<a href=\"%s\">Рейтинг и разбивка на сайте</a>", gradesURL(site, c.SourceID))
 	return sb.String()
+}
+
+// totalLine is how a subject's total moved, the first line of its changes.
+func totalLine(title string, before, after float64) string {
+	title = esc(title)
+	diff := after - before
+	switch {
+	case math.Abs(diff) < 0.005:
+		return fmt.Sprintf("📝 <b>%s</b>: <b>%s</b>", title, fmtScore(after))
+	case diff > 0:
+		return fmt.Sprintf("📈 <b>%s</b>: %s → <b>%s</b> (+%s)", title, fmtScore(before), fmtScore(after), fmtScore(diff))
+	default:
+		return fmt.Sprintf("📉 <b>%s</b>: %s → <b>%s</b> (−%s)", title, fmtScore(before), fmtScore(after), fmtScore(-diff))
+	}
+}
+
+// barsChangeMessage tells a student what is new in their BARS journals; empty
+// when nothing visible changed.
+func barsChangeMessage(site string, changes []store.BarsChange) string {
+	var blocks []string
+	for _, c := range changes {
+		var lines []string
+		for _, col := range c.Columns {
+			before, after := c.NotifiedParts[col.Key], c.Parts[col.Key]
+			if fmtPart(before) != fmtPart(after) {
+				lines = append(lines, fmt.Sprintf("• %s: %s → %s", esc(col.Label), fmtPart(before), fmtPart(after)))
+			}
+		}
+		if c.Mark != c.NotifiedMark && c.Mark != "" {
+			lines = append(lines, "• Итоговая оценка: <b>"+esc(c.Mark)+"</b>")
+		}
+		if len(lines) == 0 && math.Abs(c.Total-c.NotifiedTotal) < 0.005 {
+			continue
+		}
+		blocks = append(blocks, strings.Join(append([]string{totalLine(c.Name, c.NotifiedTotal, c.Total)}, lines...), "\n"))
+	}
+	if len(blocks) == 0 {
+		return ""
+	}
+	return "🎓 Новое в БАРС\n\n" + strings.Join(blocks, "\n\n") + "\n\n" + barsLink(site)
+}
+
+// barsNoticeMessage is the same news without the scores.
+func barsNoticeMessage(site string) string {
+	return "🎓 В БАРС новые баллы\n\n" + barsLink(site)
+}
+
+func barsLink(site string) string {
+	return fmt.Sprintf("<a href=\"%s/me\">Все баллы БАРС в профиле</a>", strings.TrimRight(site, "/"))
 }
 
 // labChanges describes what changed in a lab block that the score alone

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kewldan/edu3105/apps/api/internal/bars"
 	"github.com/kewldan/edu3105/apps/api/internal/files"
 )
 
@@ -63,6 +64,10 @@ type Config struct {
 	SheetsURL  string
 	GradesSync bool
 
+	// Личные баллы из БАРС: ключ шифрования паролей (пусто — выключено) и номера
+	// ИСУ, которым привязка открыта.
+	Bars bars.Config
+
 	// Проверка C++ на странице /cpp: адрес сервиса cmd/cpplint. Пусто — вне
 	// production clang-format и clang-tidy запускаются прямо из API, если найдены.
 	CppLintURL string
@@ -104,6 +109,8 @@ func Load() (Config, error) {
 	cfg.BotDigestHour = getenvInt("BOT_DIGEST_HOUR", 10)
 	cfg.SheetsURL = strings.TrimRight(getenv("SHEETS_URL", "https://docs.google.com"), "/")
 	cfg.GradesSync = getenvBool("GRADES_SYNC", true)
+	cfg.Bars = bars.Config{URL: os.Getenv("BARS_URL"), Key: os.Getenv("BARS_KEY"),
+		Students: strings.FieldsFunc(os.Getenv("BARS_STUDENTS"), func(r rune) bool { return r == ',' || r == ' ' })}
 	cfg.CppLintURL = strings.TrimRight(os.Getenv("CPPLINT_URL"), "/")
 	if v := os.Getenv("ADMIN_CHAT_ID"); v != "" {
 		id, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
@@ -153,6 +160,9 @@ func Load() (Config, error) {
 	}
 	if cfg.Imgproxy.URL != "" && cfg.Env == "production" && (cfg.Imgproxy.Key == "" || cfg.Imgproxy.Salt == "") {
 		return cfg, errors.New("IMGPROXY_URL needs IMGPROXY_KEY and IMGPROXY_SALT in production")
+	}
+	if _, err := bars.New(nil, cfg.Bars); err != nil {
+		return cfg, err
 	}
 	if _, err := files.NewResizer(cfg.Imgproxy, cfg.Files); err != nil {
 		return cfg, err

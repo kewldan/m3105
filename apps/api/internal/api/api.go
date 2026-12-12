@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/kewldan/edu3105/apps/api/internal/auth"
+	"github.com/kewldan/edu3105/apps/api/internal/bars"
 	"github.com/kewldan/edu3105/apps/api/internal/bot"
 	"github.com/kewldan/edu3105/apps/api/internal/buildinfo"
 	"github.com/kewldan/edu3105/apps/api/internal/config"
@@ -47,6 +48,8 @@ type Handler struct {
 	notify *bot.Notifier
 	// grades copies score sheets; also used for a manual sync from the admin panel.
 	grades *grades.Syncer
+	// bars reads personal scores from BARS; nil without BARS_KEY.
+	bars *bars.Service
 	// cpp checks C++ style; nil when neither the service nor local tools are available.
 	cpp cpplint.Service
 	// reverters replay journal snapshots per entity; filled by mountAdmin.
@@ -64,6 +67,11 @@ func New(st *store.Store, au *auth.Service, users *userauth.Service, cfg config.
 	syncer := grades.NewSyncer(st, &grades.Fetcher{Client: &http.Client{Timeout: 30 * time.Second}, BaseURL: cfg.SheetsURL})
 	// Синк идёт по таймеру, мимо админского middleware revalidateCache.
 	syncer.OnSynced = func() { revalidator.Tags(tagsForPath("/admin/grade-sources")...) }
+	// Ключ уже проверил config.Load; ошибка здесь — только в тестах с ручным конфигом.
+	barsSvc, err := bars.New(st, cfg.Bars)
+	if err != nil {
+		slog.Error("bars disabled", "err", err)
+	}
 	return &Handler{
 		store:       st,
 		auth:        au,
@@ -75,6 +83,7 @@ func New(st *store.Store, au *auth.Service, users *userauth.Service, cfg config.
 		admin:       bot.NewAdminNotifier(cfg.TelegramBotToken, cfg.AdminChatID, cfg.PublicURL, st, bot.NewReports(cfg.WebURL, cfg.RevalidateToken)),
 		notify:      bot.NewNotifier(cfg.TelegramBotToken, cfg.PublicURL, st),
 		grades:      syncer,
+		bars:        barsSvc,
 		cpp:         newCppService(cfg),
 	}
 }
@@ -180,6 +189,10 @@ func (h *Handler) Router() http.Handler {
 			r.With(h.requireApproved).Put("/labs/{id}/done", h.setLabDone(true))
 			r.With(h.requireApproved).Delete("/labs/{id}/done", h.setLabDone(false))
 			r.Delete("/passkeys/{id}", h.deletePasskey)
+			// Личные баллы из БАРС; отвязать аккаунт можно всегда.
+			r.Get("/bars", h.getMyBars)
+			r.With(h.requireApproved).Post("/bars", h.connectBars)
+			r.Delete("/bars", h.disconnectBars)
 		})
 
 		r.Route("/admin", func(r chi.Router) {

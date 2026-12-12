@@ -2,6 +2,7 @@
 
 import { apiClient } from "./client";
 import type {
+  BarsState,
   Comment,
   CommentTarget,
   GradesResponse,
@@ -60,6 +61,11 @@ export const userApi = {
     apiClient<MeResponse>("/me/claim", { method: "POST", body: { studentId } }),
   grades: (source?: number) =>
     apiClient<GradesResponse>(`/grades${source ? `?source=${source}` : ""}`),
+  /** Личные баллы из БАРС через родительский аккаунт. */
+  bars: () => apiClient<BarsState>("/me/bars"),
+  barsConnect: (body: { link: string } | { login: string; password: string }) =>
+    apiClient<BarsState>("/me/bars", { method: "POST", body }),
+  barsDisconnect: () => apiClient<BarsState>("/me/bars", { method: "DELETE" }),
   deletePasskey: (id: string) =>
     apiClient<MeResponse>(`/me/passkeys/${encodeURIComponent(id)}`, {
       method: "DELETE",

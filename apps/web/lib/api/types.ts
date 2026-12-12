@@ -318,6 +318,7 @@ export type BroadcastKind =
   | "lab"
   | "digest"
   | "grades"
+  | "bars"
   | "practice_canceled"
   | "practice_moved"
   | "practice_restored"
@@ -556,6 +557,32 @@ export type MeResponse = {
   grades: MyGrade[];
   /** Editor roles of the student: "stream:1", "group:М3105". */
   editorScopes: string[];
+};
+
+// ---- personal scores from BARS ----
+
+export type BarsGrade = {
+  planId: number;
+  name: string;
+  total: number;
+  maxTotal: number;
+  /** Approved result in words («Отл., A»); empty until approved. */
+  mark: string;
+  columns: GradeColumn[];
+  parts: GradeParts;
+  /** When a teacher last changed a mark, by BARS; null without marks. */
+  changedAt: string | null;
+};
+
+/** The student's own BARS account: GET /me/bars, nobody else sees it. */
+export type BarsState = {
+  /** The integration is on and open to this student. */
+  enabled: boolean;
+  linked: boolean;
+  /** Null until the first sync finishes. */
+  syncedAt: string | null;
+  syncError: string;
+  grades: BarsGrade[];
 };
 
 // ---- scores from external sheets ----

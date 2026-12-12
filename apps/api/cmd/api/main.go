@@ -99,6 +99,7 @@ func main() {
 	handler := api.New(st, authSvc, userSvc, cfg, fileStore)
 	if cfg.GradesSync {
 		go handler.RunGradeSync(ctx)
+		go handler.RunBarsSync(ctx)
 	}
 	if fileStore != nil {
 		go files.RunGC(ctx, st, fileStore)

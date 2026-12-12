@@ -10,6 +10,7 @@ const (
 	BroadcastLab              = "lab"
 	BroadcastDigest           = "digest"
 	BroadcastGrades           = "grades"
+	BroadcastBars             = "bars"
 	BroadcastPracticeCanceled = "practice_canceled"
 	BroadcastPracticeMoved    = "practice_moved"
 	BroadcastPracticeRestored = "practice_restored"

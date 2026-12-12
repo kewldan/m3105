@@ -65,15 +65,21 @@ func (c *courier) skip(ctx context.Context, broadcastID int64, r Recipient, reas
 // deliver sends the message and records the outcome. The delivery is written
 // as pending before the send, so a crash mid-broadcast stays visible.
 func (c *courier) deliver(ctx context.Context, broadcastID int64, r Recipient, text string, markup any) error {
+	return c.deliverPrivate(ctx, broadcastID, r, text, text, markup)
+}
+
+// deliverPrivate is deliver for a text the admin must not read: the journal
+// keeps journalText, and a retry sends that one too.
+func (c *courier) deliverPrivate(ctx context.Context, broadcastID int64, r Recipient, text, journalText string, markup any) error {
 	if r.ChatID == nil {
 		reason := r.Reason
 		if reason == "" {
 			reason = "Telegram не привязан к аккаунту"
 		}
-		c.skip(ctx, broadcastID, r, reason, text)
+		c.skip(ctx, broadcastID, r, reason, journalText)
 		return errNoChat
 	}
-	id := c.record(ctx, broadcastID, r, models.DeliveryPending, "", text, markup)
+	id := c.record(ctx, broadcastID, r, models.DeliveryPending, "", journalText, markup)
 	err := c.api.SendHTML(ctx, *r.ChatID, text, SendOptions{DisablePreview: true, ReplyMarkup: markup})
 	c.finish(ctx, id, err)
 	return err

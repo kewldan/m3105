@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import { ClaimPicker } from "@/components/site/auth/claim-picker";
 import { EmptyState } from "@/components/site/empty-state";
 import { DoneToggle } from "@/components/site/labs/done-toggle";
+import { BarsCard } from "@/components/site/me/bars-card";
 import { ProfileCard as Card } from "@/components/site/me/card";
 import { GradesCard } from "@/components/site/me/grades-card";
 import { Stagger, StaggerItem } from "@/components/site/motion";
@@ -226,6 +227,7 @@ export function Profile({
       {me.user.approved ? (
         <StaggerItem className="lg:col-span-3">
           <GradesCard me={me} />
+          <BarsCard grades={me.grades} />
         </StaggerItem>
       ) : (
         <StaggerItem className="lg:col-span-3">

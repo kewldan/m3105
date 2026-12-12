@@ -69,7 +69,9 @@ run_backup() {
 	}
 
 	log "дамп базы $PGDATABASE на $PGHOST"
-	if ! pg_dump --no-owner --no-privileges --clean --if-exists --file "$work/db.sql" 2>"$work/pg_dump.err"; then
+	# Данные bars_* (пароли родительских аккаунтов БАРС и баллы по ним) в архив не
+	# кладём: рядом лежит .env с ключом, а отозвать такой аккаунт студент не может.
+	if ! pg_dump --no-owner --no-privileges --clean --if-exists --exclude-table-data='public.bars_*' --file "$work/db.sql" 2>"$work/pg_dump.err"; then
 		fail "pg_dump: $(tr '\n' ' ' <"$work/pg_dump.err" | cut -c1-500)"
 		rm -rf "$work"
 		return 1
@@ -100,7 +102,8 @@ run_backup() {
 		echo "Postgres: $(psql_value 'show server_version')"
 		echo
 		echo "Что внутри:"
-		echo "  db.sql              полный дамп базы (pg_dump --clean --if-exists)"
+		echo "  db.sql              дамп базы (pg_dump --clean --if-exists), без данных bars_*:"
+		echo "                      БАРС после восстановления студенты привязывают заново"
 		echo "  config/.env         секреты продакшена"
 		echo "  config/docker-compose.yml"
 		echo "  config/deploy/      nginx и этот скрипт"

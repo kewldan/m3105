@@ -270,6 +270,7 @@ func (b *Bot) schedule(ctx context.Context) {
 		b.announceNewLabs(ctx)
 		b.sendDigests(ctx)
 		b.notifyGrades(ctx)
+		b.notifyBars(ctx)
 		b.pruneJournal(ctx)
 		select {
 		case <-ticker.C:
@@ -379,7 +380,12 @@ func (b *Bot) sendDigests(ctx context.Context) {
 // send delivers a notification and records it in the journal under the
 // broadcast; a blocked bot unsubscribes the chat. Reports success.
 func (b *Bot) send(ctx context.Context, broadcastID, chatID int64, msg string) bool {
-	err := b.c.deliver(ctx, broadcastID, Recipient{ChatID: &chatID}, msg, nil)
+	return b.sendPrivate(ctx, broadcastID, chatID, msg, msg)
+}
+
+// sendPrivate is send with another text for the journal (see deliverPrivate).
+func (b *Bot) sendPrivate(ctx context.Context, broadcastID, chatID int64, msg, journalMsg string) bool {
+	err := b.c.deliverPrivate(ctx, broadcastID, Recipient{ChatID: &chatID}, msg, journalMsg, nil)
 	if err == nil {
 		time.Sleep(50 * time.Millisecond) // stay well under Telegram's broadcast rate limit
 		return true
@@ -466,5 +472,40 @@ func (b *Bot) notifyGrades(ctx context.Context) {
 			broadcasts[c.SourceID] = id
 		}
 		b.send(ctx, id, c.ChatID, msg)
+	}
+}
+
+// notifyBars tells students about new scores in their own BARS journals, one
+// message per student. The journal of broadcasts gets no scores: they are
+// personal, and the admin panel shows the texts.
+func (b *Bot) notifyBars(ctx context.Context) {
+	changes, err := b.store.ListBarsChanges(ctx)
+	if err != nil {
+		b.log.Warn("bars changes", "err", err)
+		return
+	}
+	byChat := map[int64][]store.BarsChange{}
+	var chats []int64
+	for _, c := range changes {
+		// Mark first: a crash must not repeat the message.
+		if err := b.store.MarkBarsNotified(ctx, c); err != nil {
+			b.log.Warn("mark bars notified", "user", c.UserID, "err", err)
+			continue
+		}
+		if _, ok := byChat[c.ChatID]; !ok {
+			chats = append(chats, c.ChatID)
+		}
+		byChat[c.ChatID] = append(byChat[c.ChatID], c)
+	}
+	var broadcast int64
+	for _, chat := range chats {
+		msg := barsChangeMessage(b.opts.SiteURL, byChat[chat])
+		if msg == "" {
+			continue
+		}
+		if broadcast == 0 {
+			broadcast = b.c.open(ctx, store.NewBroadcast{Kind: models.BroadcastBars, Title: "Новые баллы в БАРС"})
+		}
+		b.sendPrivate(ctx, broadcast, chat, msg, barsNoticeMessage(b.opts.SiteURL))
 	}
 }

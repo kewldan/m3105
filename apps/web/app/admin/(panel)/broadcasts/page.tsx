@@ -20,6 +20,7 @@ const KIND: Record<BroadcastKind, string> = {
   lab: "Новая лаба",
   digest: "Дайджест",
   grades: "Баллы",
+  bars: "БАРС",
   practice_canceled: "Отмена сдачи",
   practice_moved: "Перенос сдачи",
   practice_restored: "Возврат сдачи",

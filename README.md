@@ -38,13 +38,19 @@ Postgres, миграции — goose (`apps/api/internal/db/migrations`). Диа
 erDiagram
     comments ||--o{ attachments : "comment_id"
     users ||--o{ attachments : "user_id"
+    bars_links ||--o{ bars_grades : "user_id"
+    users ||--o{ bars_links : "user_id"
     labs ||--o{ bot_announced_labs : "lab_id"
+    broadcasts ||--o{ broadcast_deliveries : "broadcast_id"
+    users ||--o{ broadcast_deliveries : "user_id"
     users ||--o{ comments : "user_id"
     users ||--o{ editor_roles : "granted_by"
     users ||--o{ editor_roles : "user_id"
     users ||--o{ edits : "actor_id"
     subjects ||--o{ events : "subject_id"
+    grade_sources ||--o{ grade_changes : "source_id"
     grade_sources ||--o{ grade_rows : "source_id"
+    grade_sources ||--o{ grade_sources : "parent_id"
     subjects ||--o{ grade_sources : "subject_id"
     labs ||--o{ lab_completions : "lab_id"
     users ||--o{ lab_completions : "user_id"
@@ -55,6 +61,8 @@ erDiagram
     subjects ||--o{ notes : "subject_id"
     users ||--o{ notes : "updated_by"
     users ||--o{ passkeys : "user_id"
+    subjects ||--o{ practice_rules : "subject_id"
+    practice_rules ||--o{ practice_sessions : "rule_id"
     subjects ||--o{ practice_sessions : "subject_id"
     labs ||--o{ practice_signups : "lab_id"
     practice_sessions ||--o{ practice_signups : "session_id"
@@ -62,6 +70,9 @@ erDiagram
     practice_signups ||--o{ practice_swaps : "from_signup_id"
     practice_sessions ||--o{ practice_swaps : "session_id"
     practice_signups ||--o{ practice_swaps : "to_signup_id"
+    labs ||--o{ practice_theory_signups : "lab_id"
+    practice_sessions ||--o{ practice_theory_signups : "session_id"
+    users ||--o{ practice_theory_signups : "user_id"
     notes ||--o{ quizzes : "note_id"
     subjects ||--o{ quizzes : "subject_id"
     attachments ||--o{ users : "avatar_id"
@@ -91,13 +102,19 @@ erDiagram
 erDiagram
     comments ||--o{ attachments : "comment_id"
     users ||--o{ attachments : "user_id"
+    bars_links ||--o{ bars_grades : "user_id"
+    users ||--o{ bars_links : "user_id"
     labs ||--o{ bot_announced_labs : "lab_id"
+    broadcasts ||--o{ broadcast_deliveries : "broadcast_id"
+    users ||--o{ broadcast_deliveries : "user_id"
     users ||--o{ comments : "user_id"
     users ||--o{ editor_roles : "granted_by"
     users ||--o{ editor_roles : "user_id"
     users ||--o{ edits : "actor_id"
     subjects ||--o{ events : "subject_id"
+    grade_sources ||--o{ grade_changes : "source_id"
     grade_sources ||--o{ grade_rows : "source_id"
+    grade_sources ||--o{ grade_sources : "parent_id"
     subjects ||--o{ grade_sources : "subject_id"
     labs ||--o{ lab_completions : "lab_id"
     users ||--o{ lab_completions : "user_id"
@@ -108,6 +125,8 @@ erDiagram
     subjects ||--o{ notes : "subject_id"
     users ||--o{ notes : "updated_by"
     users ||--o{ passkeys : "user_id"
+    subjects ||--o{ practice_rules : "subject_id"
+    practice_rules ||--o{ practice_sessions : "rule_id"
     subjects ||--o{ practice_sessions : "subject_id"
     labs ||--o{ practice_signups : "lab_id"
     practice_sessions ||--o{ practice_signups : "session_id"
@@ -115,6 +134,9 @@ erDiagram
     practice_signups ||--o{ practice_swaps : "from_signup_id"
     practice_sessions ||--o{ practice_swaps : "session_id"
     practice_signups ||--o{ practice_swaps : "to_signup_id"
+    labs ||--o{ practice_theory_signups : "lab_id"
+    practice_sessions ||--o{ practice_theory_signups : "session_id"
+    users ||--o{ practice_theory_signups : "user_id"
     notes ||--o{ quizzes : "note_id"
     subjects ||--o{ quizzes : "subject_id"
     attachments ||--o{ users : "avatar_id"
@@ -135,6 +157,32 @@ erDiagram
         int2 position
         timestamptz created_at
     }
+    bars_grades {
+        int8 user_id PK
+        int8 plan_id PK
+        int4 position
+        text name
+        float8 total
+        float8 max_total
+        text mark
+        jsonb columns
+        jsonb parts
+        timestamptz changed_at "может быть пустым"
+        float8 notified_total
+        jsonb notified_parts
+        text notified_mark
+    }
+    bars_links {
+        int8 user_id PK
+        text isu
+        text login
+        bytea password
+        text period
+        timestamptz attempted_at "может быть пустым"
+        timestamptz synced_at "может быть пустым"
+        text sync_error
+        timestamptz created_at
+    }
     bot_announced_labs {
         int8 lab_id PK
         timestamptz announced_at
@@ -148,6 +196,29 @@ erDiagram
         text digest_sent_on
         timestamptz created_at
         timestamptz updated_at
+    }
+    broadcast_deliveries {
+        int8 id PK
+        int8 broadcast_id FK
+        int8 user_id FK "может быть пустым"
+        int8 chat_id "может быть пустым"
+        text recipient
+        text status
+        text error
+        text text
+        jsonb markup "может быть пустым"
+        int4 attempts
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    broadcasts {
+        int8 id PK
+        text kind
+        text key "может быть пустым"
+        text title
+        text ref_type
+        int8 ref_id "может быть пустым"
+        timestamptz created_at
     }
     comments {
         int8 id PK
@@ -194,6 +265,18 @@ erDiagram
         timestamptz updated_at
         text_array audience
     }
+    grade_changes {
+        int8 id PK
+        int8 source_id FK
+        text row_key
+        text isu
+        text full_name
+        text group_name
+        text part
+        text kind
+        timestamptz detected_at
+        timestamptz prev_synced_at "может быть пустым"
+    }
     grade_rows {
         int8 source_id PK
         text row_key PK
@@ -205,6 +288,9 @@ erDiagram
         timestamptz changed_at
         float8 notified_total "может быть пустым"
         jsonb notified_parts
+        jsonb details
+        jsonb notified_details
+        jsonb pending
     }
     grade_sources {
         int8 id PK
@@ -226,6 +312,9 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
         bool members_only
+        jsonb scheme
+        bool pass_fail
+        int8 parent_id FK "может быть пустым"
     }
     lab_completions {
         int8 user_id PK
@@ -285,6 +374,7 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
         tsvector search_vector "может быть пустым"
+        text category
     }
     passkeys {
         text id PK
@@ -293,6 +383,22 @@ erDiagram
         jsonb credential
         timestamptz created_at
         timestamptz last_used_at "может быть пустым"
+    }
+    practice_rules {
+        int8 id PK
+        int8 subject_id FK
+        int2 weekday
+        time start_time
+        time end_time "может быть пустым"
+        text weeks
+        date starts_on
+        date ends_on
+        text location
+        int4 capacity "может быть пустым"
+        text note
+        text_array audience
+        timestamptz created_at
+        timestamptz updated_at
     }
     practice_sessions {
         int8 id PK
@@ -307,6 +413,11 @@ erDiagram
         bool queue_manual
         timestamptz queue_frozen_at "может быть пустым"
         text_array audience
+        int8 rule_id FK "может быть пустым"
+        date occurs_on "может быть пустым"
+        bool overridden
+        timestamptz canceled_at "может быть пустым"
+        text cancel_reason
     }
     practice_signups {
         int8 id PK
@@ -324,6 +435,12 @@ erDiagram
         int8 to_signup_id FK
         int8 from_pos
         int8 to_pos
+        timestamptz created_at
+    }
+    practice_theory_signups {
+        int8 session_id PK
+        int8 user_id PK
+        int8 lab_id PK
         timestamptz created_at
     }
     quizzes {
@@ -384,6 +501,7 @@ erDiagram
         text practice_teacher
         tsvector search_vector "может быть пустым"
         text_array audience
+        bool theory_min
     }
     users {
         int8 id PK
@@ -485,7 +603,7 @@ docker compose up -d --build
 
 ### 💾 Ежедневные бэкапы
 
-Сервис `backup` (`deploy/backup/`) раз в сутки в `BACKUP_HOUR` по `TZ` делает `pg_dump` всей базы, кладёт рядом `.env`, `docker-compose.yml` и `deploy/`, собирает `edu3105-<дата>.tar.gz` и отправляет его документом в Telegram на `BACKUP_CHAT_ID` без звука (ошибки бэкапа приходят со звуком). Последние `BACKUP_KEEP` архивов остаются на сервере в томе `backup-data`, так что бэкап есть даже если Telegram недоступен. Если архив не влезает в лимит Bot API (50 МБ), вместо файла приходит предупреждение с путём на сервере.
+Сервис `backup` (`deploy/backup/`) раз в сутки в `BACKUP_HOUR` по `TZ` делает `pg_dump` базы (без данных `bars_*`: это пароли и баллы БАРС, их подключают заново), кладёт рядом `.env`, `docker-compose.yml` и `deploy/`, собирает `edu3105-<дата>.tar.gz` и отправляет его документом в Telegram на `BACKUP_CHAT_ID` без звука (ошибки бэкапа приходят со звуком). Последние `BACKUP_KEEP` архивов остаются на сервере в томе `backup-data`, так что бэкап есть даже если Telegram недоступен. Если архив не влезает в лимит Bot API (50 МБ), вместо файла приходит предупреждение с путём на сервере.
 
 Внутри архива лежит `MANIFEST.txt` с порядком восстановления: распаковать, вернуть `config/.env` и `config/docker-compose.yml` в каталог проекта на сервере, поднять `postgres`, залить `db.sql` через `psql` и пересобрать стек.
 

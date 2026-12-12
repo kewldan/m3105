@@ -69,6 +69,9 @@ services:
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
       BOT_DIGEST_HOUR: ${BOT_DIGEST_HOUR:-10}
       GRADES_SYNC: ${GRADES_SYNC:-true}
+      # Личные баллы из БАРС: без ключа выключено, открыто только этим номерам ИСУ.
+      BARS_KEY: ${BARS_KEY:-}
+      BARS_STUDENTS: ${BARS_STUDENTS:-}
       # Чат админа для служебных сообщений (новые студенты); по умолчанию тот же, что для бэкапов.
       ADMIN_CHAT_ID: ${ADMIN_CHAT_ID:-${BACKUP_CHAT_ID:-}}
       WEB_URL: http://web:3000

@@ -24,6 +24,7 @@ import (
 
 	"github.com/kewldan/edu3105/apps/api/internal/api"
 	"github.com/kewldan/edu3105/apps/api/internal/auth"
+	"github.com/kewldan/edu3105/apps/api/internal/bars"
 	"github.com/kewldan/edu3105/apps/api/internal/config"
 	"github.com/kewldan/edu3105/apps/api/internal/cpplint"
 	"github.com/kewldan/edu3105/apps/api/internal/db"
@@ -121,10 +122,14 @@ func run(m *testing.M) int {
 	defer sheets.Close()
 	cpp := httptest.NewServer(cpplint.Server(fakeCpp{}))
 	defer cpp.Close()
+	barsSrv := fakeBarsServer()
+	defer barsSrv.Close()
+	testBarsConfig = bars.Config{URL: barsSrv.URL, Key: strings.Repeat("ab", 32), Students: []string{barsStudent}}
 	cfg := config.Config{PublicURL: "https://m3105.ru", CookieName: "edu_session", SessionTTL: time.Hour, LoginRateMax: 5, LoginRateWin: time.Minute,
 		UserCookieName: "edu_user", TelegramBotToken: testBotToken, TelegramBotUsername: "m3105_bot", RPID: "m3105.ru", RPOrigins: []string{"https://m3105.ru"}, DevLogin: true,
 		Files:      files.Config{Dir: testFileDir},
 		SheetsURL:  sheets.URL,
+		Bars:       testBarsConfig,
 		CppLintURL: cpp.URL,
 		Imgproxy:   files.ImgproxyConfig{URL: imgproxy.URL, Key: testImgproxyKey, Salt: testImgproxySalt}}
 	sessions := session.NewMemory()

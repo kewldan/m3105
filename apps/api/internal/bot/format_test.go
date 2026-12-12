@@ -216,3 +216,27 @@ func TestSwapMessages(t *testing.T) {
 		t.Fatalf("callback data = %q, %q", ok, no)
 	}
 }
+
+func TestBarsChangeMessage(t *testing.T) {
+	v := func(f float64) *float64 { return &f }
+	c := store.BarsChange{NotifiedTotal: 10, NotifiedParts: map[string]*float64{"c1": v(10), "final": nil}}
+	c.Name, c.Total, c.Mark = "Матан <1>", 45.5, "Отл., A"
+	c.Columns = []models.GradeColumn{{Key: "c1", Label: "КР"}, {Key: "final", Label: "Экзамен"}}
+	c.Parts = map[string]*float64{"c1": v(10), "final": v(35.5)}
+	msg := barsChangeMessage("https://m3105.ru/", []store.BarsChange{c})
+	for _, want := range []string{"<b>Матан &lt;1&gt;</b>: 10 → <b>45,5</b> (+35,5)", "• Экзамен: — → 35,5", "Отл., A", "https://m3105.ru/me"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("нет %q в:\n%s", want, msg)
+		}
+	}
+	if strings.Contains(msg, "КР") {
+		t.Errorf("лишний неизменившийся балл:\n%s", msg)
+	}
+	if notice := barsNoticeMessage("https://m3105.ru"); strings.ContainsAny(strings.ReplaceAll(notice, "m3105", ""), "0123456789") {
+		t.Errorf("баллы в тексте для журнала: %s", notice)
+	}
+	c.NotifiedTotal, c.NotifiedParts, c.NotifiedMark = c.Total, c.Parts, c.Mark
+	if msg := barsChangeMessage("", []store.BarsChange{c}); msg != "" {
+		t.Errorf("сообщение ни о чём: %s", msg)
+	}
+}

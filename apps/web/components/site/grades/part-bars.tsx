@@ -37,7 +37,12 @@ export function PartBars({
     .map((col) => ({ ...col, max: bars?.[col.key] ?? col.max }));
   if (present.length === 0) return null;
   return (
-    <ul className={cn("grid gap-x-4 gap-y-2 sm:grid-cols-2", className)}>
+    <ul
+      className={cn(
+        "grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2",
+        className,
+      )}
+    >
       {present.map((col) => {
         const v = parts[col.key] ?? null;
         const p =

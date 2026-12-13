@@ -11,7 +11,8 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  // Виджет Telegram спрашивает результат входа, когда его окно закрылось.
+  "connect-src 'self' https://oauth.telegram.org",
   "frame-src https://oauth.telegram.org",
   "frame-ancestors 'none'",
   "base-uri 'self'",

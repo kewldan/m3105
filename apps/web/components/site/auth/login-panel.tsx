@@ -2,7 +2,7 @@
 
 import { FingerprintIcon, SendIcon, WrenchIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { useUser } from "@/components/site/user-provider";
@@ -19,6 +19,7 @@ import {
 import {
   loadTelegram,
   TelegramCancelled,
+  takeTelegramResult,
   telegramAuth,
 } from "@/lib/auth/telegram";
 
@@ -76,6 +77,23 @@ export function LoginPanel({
       setBusy(null);
     }
   };
+
+  // Вернулись со страницы Telegram: ответ лежит в адресе.
+  const resumeTelegram = useEffectEvent(() => {
+    const result = takeTelegramResult();
+    if (result === "invalid")
+      setError("Telegram не подтвердил вход, попробуйте ещё раз");
+    else if (result) void run("telegram", () => userApi.telegramLogin(result));
+  });
+  useEffect(() => {
+    resumeTelegram();
+    // «Назад» со страницы Telegram восстанавливает эту вместе со спиннером.
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setBusy(null);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
 
   const onTelegram = () =>
     run("telegram", async () =>

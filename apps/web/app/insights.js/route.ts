@@ -6,7 +6,8 @@ import { connection } from "next/server";
  * image. The tracker and its reports go through this domain (`/u/`, see
  * deploy/nginx), so CSP stays `'self'` and blockers of third-party trackers
  * leave it alone; Do Not Track is respected. Only the public site loads it,
- * the admin panel is not tracked.
+ * the admin panel is not tracked. The URL hash is never reported: after a
+ * Telegram redirect it carries the signed login.
  *
  * The recorder adds replays and heatmaps; whether it records, how often and
  * what it masks is set per site in Umami (Websites → Edit → Replays). It
@@ -23,6 +24,7 @@ export async function GET() {
     s.src = "/u/" + file;
     s.dataset.websiteId = ${JSON.stringify(id)};
     s.dataset.hostUrl = location.origin + "/u";
+    s.dataset.excludeHash = "true";
     s.dataset.doNotTrack = "true";
     document.head.appendChild(s);
   }

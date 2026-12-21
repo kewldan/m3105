@@ -1,6 +1,11 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 
+// Плеер сериалов: каталог, видео и субтитры живут на отдельном медиасервере.
+const winkUrl = (
+  process.env.NEXT_PUBLIC_WINK_URL ?? "https://wink.95.52.247.145.sslip.io"
+).replace(/\/$/, "");
+
 // Заголовки безопасности. `unsafe-inline` для скриптов — сознательный компромисс:
 // Next вставляет инлайновые скрипты гидрации, а nonce потребовал бы middleware
 // на каждый запрос. Остальное закручено: чужие фреймы, формы и объекты запрещены,
@@ -12,7 +17,8 @@ const csp = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   // Виджет Telegram спрашивает результат входа, когда его окно закрылось.
-  "connect-src 'self' https://oauth.telegram.org",
+  `connect-src 'self' https://oauth.telegram.org ${winkUrl}`,
+  `media-src 'self' ${winkUrl}`,
   "frame-src https://oauth.telegram.org",
   "frame-ancestors 'none'",
   "base-uri 'self'",

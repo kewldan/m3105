@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   type NavLink,
   PRIMARY_LINKS,
+  SERIES_LINK,
   USEFUL_LINK,
 } from "@/components/site/nav-config";
 import type { Settings } from "@/lib/api/types";
@@ -40,7 +41,7 @@ export function SiteFooter({
   apiCommit: string;
   pageLinks?: NavLink[];
 }) {
-  const links = [...PRIMARY_LINKS, USEFUL_LINK, ...pageLinks];
+  const links = [...PRIMARY_LINKS, SERIES_LINK, USEFUL_LINK, ...pageLinks];
   return (
     <footer className="mt-auto border-t bg-muted/30 print:hidden">
       <div className="container-page flex flex-col gap-5 py-8">

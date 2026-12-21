@@ -5,6 +5,7 @@ import { MobileNav } from "@/components/site/mobile-nav";
 import {
   type NavLink,
   PRIMARY_LINKS,
+  SERIES_LINK,
   USEFUL_LINK,
 } from "@/components/site/nav-config";
 import { NavLinks } from "@/components/site/nav-links";
@@ -18,7 +19,12 @@ export function SiteHeader({ site }: { site: SettingsResponse }) {
     href: `/p/${p.slug}`,
     label: p.title,
   }));
-  const links: NavLink[] = [...PRIMARY_LINKS, USEFUL_LINK, ...pageLinks];
+  const links: NavLink[] = [
+    ...PRIMARY_LINKS,
+    SERIES_LINK,
+    USEFUL_LINK,
+    ...pageLinks,
+  ];
   return (
     <header className="sticky top-0 z-40 border-b print:hidden bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/65">
       <div className="container-page flex h-14 items-center gap-2 md:h-16">

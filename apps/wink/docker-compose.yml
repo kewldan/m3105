@@ -1,0 +1,26 @@
+# Runs on odin: serves /hdd/Wink behind the server-wide Traefik.
+services:
+  wink:
+    build: .
+    restart: unless-stopped
+    environment:
+      ADDR: ":8080"
+      MEDIA_DIR: /media
+    volumes:
+      - /hdd/Wink:/media:ro
+    expose:
+      - 8080
+    networks:
+      - virtual-hosts
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=virtual-hosts
+      - traefik.http.routers.wink.rule=Host(`wink.95.52.247.145.sslip.io`)
+      - traefik.http.routers.wink.entrypoints=websecure
+      - traefik.http.routers.wink.tls=true
+      - traefik.http.routers.wink.tls.certresolver=letsencrypt
+      - traefik.http.services.wink.loadbalancer.server.port=8080
+
+networks:
+  virtual-hosts:
+    external: true

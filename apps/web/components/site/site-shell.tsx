@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { SiteFooter } from "@/components/site/footer";
 import { SiteHeader } from "@/components/site/header";
+import { Snow } from "@/components/site/new-year/snow";
 import { UserProvider } from "@/components/site/user-provider";
 import { getHealth, getSettings } from "@/lib/api/public";
 import type { SettingsResponse } from "@/lib/api/types";
@@ -17,6 +18,7 @@ const FALLBACK: SettingsResponse = {
     firstWeekParity: "odd",
     timezone: "Europe/Moscow",
     links: [],
+    newYear: false,
     updatedAt: "",
   },
   week: {
@@ -79,6 +81,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
       >
         {children}
       </main>
+      {site.settings.newYear ? <Snow /> : null}
       <SiteFooter
         settings={site.settings}
         apiCommit={apiCommit}

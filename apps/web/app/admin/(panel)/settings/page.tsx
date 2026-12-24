@@ -19,8 +19,10 @@ import { PageTitle } from "@/components/admin/page-title";
 import { SelectField } from "@/components/admin/select-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { handleApiError } from "@/lib/admin/errors";
 import { PARITY_OPTIONS, TIMEZONE_OPTIONS } from "@/lib/admin/options";
@@ -37,6 +39,7 @@ const schema = z.object({
   firstWeekParity: z.enum(["odd", "even"]),
   timezone: z.string().min(1, "Выберите часовой пояс"),
   links: z.array(z.object({ title: z.string(), url: z.string() })),
+  newYear: z.boolean(),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -51,6 +54,7 @@ function toForm(s: Settings): FormValues {
     firstWeekParity: s.firstWeekParity,
     timezone: s.timezone,
     links: s.links ?? [],
+    newYear: s.newYear,
   };
 }
 
@@ -69,6 +73,7 @@ export default function SettingsPage() {
       firstWeekParity: "odd",
       timezone: "Europe/Moscow",
       links: [],
+      newYear: false,
     },
   });
   const { reset } = form;
@@ -177,6 +182,28 @@ export default function SettingsPage() {
                 {...form.register("description")}
               />
             </FormField>
+          </FormSection>
+
+          <FormSection
+            title="Новогоднее настроение"
+            description="Снег, гирлянда под шапкой, колпак на логотипе и отсчёт до Нового года на главной, а карточка баллов в боте — праздничная. Само не выключается."
+          >
+            <Controller
+              control={form.control}
+              name="newYear"
+              render={({ field }) => (
+                <div className="flex items-center gap-2.5">
+                  <Switch
+                    id="newYear"
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                  <Label htmlFor="newYear">
+                    Включить праздничное оформление
+                  </Label>
+                </div>
+              )}
+            />
           </FormSection>
 
           <FormSection

@@ -3,6 +3,7 @@ import { render } from "takumi-js";
 import type { GradeColumn, GradeParts, SubjectColor } from "@/lib/api/types";
 import { plural } from "@/lib/format";
 import { fmtScore, groupColumns, PASS_MIN, percent } from "@/lib/grades";
+import { BULB_COLORS, HAT_PATHS, HAT_VIEW_BOX } from "@/lib/new-year/art";
 import {
   ACCENT,
   Avatar,
@@ -220,12 +221,107 @@ function Subject({ s }: { s: CardSubject }) {
   );
 }
 
+const SWAG = 125;
+
+/** Гирлянда по верхнему краю праздничной карточки. */
+function Garland() {
+  const swags = Array.from({ length: CARD_WIDTH / SWAG }, (_, i) => i);
+  return (
+    <svg
+      width={CARD_WIDTH}
+      height={40}
+      viewBox={`0 0 ${CARD_WIDTH} 40`}
+      style={{ position: "absolute", top: 0, left: 0 }}
+      aria-hidden
+    >
+      {swags.map((i) => (
+        <path
+          key={i}
+          d={`M${i * SWAG} 0Q${(i + 0.5) * SWAG} 36 ${(i + 1) * SWAG} 0`}
+          fill="none"
+          stroke="#00996b"
+          strokeWidth={2}
+        />
+      ))}
+      {swags.flatMap((i) =>
+        [0.2, 0.5, 0.8].map((t, j) => (
+          <ellipse
+            key={`${i}-${t}`}
+            cx={(i + t) * SWAG}
+            cy={2 * t * (1 - t) * 36 + 7}
+            rx={5}
+            ry={7}
+            fill={BULB_COLORS[(i * 3 + j) % BULB_COLORS.length]}
+          />
+        )),
+      )}
+    </svg>
+  );
+}
+
+/** Снежинки в шапке карточки: x, y, радиус. Места постоянные, мимо текста. */
+const SNOW: [number, number, number][] = [
+  [30, 70, 4],
+  [176, 64, 3],
+  [300, 56, 5],
+  [452, 66, 3],
+  [590, 54, 4],
+  [716, 70, 3],
+  [838, 56, 5],
+  [968, 88, 4],
+  [18, 178, 3],
+  [212, 196, 4],
+  [398, 188, 3],
+  [560, 198, 5],
+  [668, 176, 3],
+  [980, 190, 3],
+];
+
+function Snow() {
+  return (
+    <svg
+      width={CARD_WIDTH}
+      height={220}
+      viewBox={`0 0 ${CARD_WIDTH} 220`}
+      style={{ position: "absolute", top: 0, left: 0 }}
+      aria-hidden
+    >
+      {SNOW.map(([x, y, r]) => (
+        <circle key={x} cx={x} cy={y} r={r} fill="rgba(255,255,255,0.45)" />
+      ))}
+    </svg>
+  );
+}
+
+function Hat() {
+  return (
+    <svg
+      width={68}
+      height={55}
+      viewBox={HAT_VIEW_BOX}
+      style={{
+        position: "absolute",
+        top: -26,
+        left: 48,
+        transform: "rotate(18deg)",
+      }}
+      aria-hidden
+    >
+      {HAT_PATHS.map((p) => (
+        <path key={p.d} d={p.d} fill={p.fill} />
+      ))}
+    </svg>
+  );
+}
+
 function Card({
   card,
   avatars,
+  newYear,
 }: {
   card: GradesCard;
   avatars: Map<string, Uint8Array>;
+  newYear: boolean;
 }) {
   const n = card.subjects.length;
   const total = card.subjects.reduce((sum, s) => sum + s.total, 0);
@@ -236,14 +332,17 @@ function Card({
         display: "flex",
         flexDirection: "column",
         gap: 20,
+        position: "relative",
         width: CARD_WIDTH,
-        padding: "44px 40px 36px",
+        padding: newYear ? "76px 40px 36px" : "44px 40px 36px",
         backgroundColor: C.bg,
         backgroundImage: `linear-gradient(180deg, ${rgba(ACCENT.indigo[0], 0.28)} 0px, ${C.bg} 420px)`,
         fontFamily: "Inter",
         color: C.text,
       }}
     >
+      {newYear ? <Snow /> : null}
+      {newYear ? <Garland /> : null}
       <div
         style={{
           display: "flex",
@@ -252,11 +351,14 @@ function Card({
           marginBottom: 14,
         }}
       >
-        <Avatar
-          user={{ id: card.userId, name: card.name, photoUrl: card.photoUrl }}
-          avatars={avatars}
-          size={104}
-        />
+        <div style={{ display: "flex", position: "relative", flexShrink: 0 }}>
+          <Avatar
+            user={{ id: card.userId, name: card.name, photoUrl: card.photoUrl }}
+            avatars={avatars}
+            size={104}
+          />
+          {newYear ? <Hat /> : null}
+        </div>
         <div
           style={{
             display: "flex",
@@ -330,9 +432,10 @@ function scaleFor(subjects: number): number {
 export async function renderGradesCard(
   card: GradesCard,
   avatars: Map<string, Uint8Array>,
+  newYear = false,
 ): Promise<Uint8Array> {
   const scale = scaleFor(card.subjects.length);
-  return render(<Card card={card} avatars={avatars} />, {
+  return render(<Card card={card} avatars={avatars} newYear={newYear} />, {
     renderer: await renderer(),
     // width — в пикселях PNG, devicePixelRatio масштабирует вёрстку под него.
     width: Math.round(CARD_WIDTH * scale),

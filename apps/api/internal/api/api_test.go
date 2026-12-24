@@ -261,7 +261,11 @@ func TestEndToEnd(t *testing.T) {
 	settings["firstWeekParity"] = "odd"
 	settings["siteTitle"] = "М3105"
 	settings["links"] = []map[string]string{{"title": "Чат", "url": "https://t.me/example"}}
+	settings["newYear"] = true
 	c.do("PUT", "/api/v1/admin/settings", settings, 200)
+	if got := newClient(t).do("GET", "/api/v1/settings", nil, 200)["settings"].(map[string]any)["newYear"]; got != true {
+		t.Errorf("newYear = %v after switching it on", got)
+	}
 	settings["timezone"] = "Mars/Olympus"
 	c.do("PUT", "/api/v1/admin/settings", settings, 422)
 

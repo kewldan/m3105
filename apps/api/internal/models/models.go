@@ -85,7 +85,9 @@ type Settings struct {
 	FirstWeekParity string      `db:"first_week_parity" json:"firstWeekParity"`
 	Timezone        string      `db:"timezone" json:"timezone"`
 	Links           []Link      `db:"links" json:"links"`
-	UpdatedAt       time.Time   `db:"updated_at" json:"updatedAt"`
+	// NewYear turns on the festive look: snow, a garland, the countdown.
+	NewYear   bool      `db:"new_year" json:"newYear"`
+	UpdatedAt time.Time `db:"updated_at" json:"updatedAt"`
 }
 
 // Validate normalises and checks settings input.

@@ -9,9 +9,10 @@ import {
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 
+import { NewYearCountdown } from "@/components/site/new-year/countdown";
 import { WeekChip } from "@/components/site/week-chip";
 import { Button } from "@/components/ui/button";
-import type { Settings, Week } from "@/lib/api/types";
+import type { CalendarItem, Settings, Week } from "@/lib/api/types";
 import { fmtWeekdayDate, inTz } from "@/lib/format";
 
 function greeting(hour: number): string {
@@ -26,12 +27,15 @@ export function Hero({
   week,
   now,
   group = "",
+  deadlines = [],
 }: {
   settings: Settings;
   week: Week;
   now: string;
   /** The signed-in student's group; the greeting names it. */
   group?: string;
+  /** Upcoming deadlines, counted in the New Year countdown. */
+  deadlines?: CalendarItem[];
 }) {
   const reduce = useReducedMotion();
   const tz = settings.timezone;
@@ -100,6 +104,9 @@ export function Hero({
               <span className="text-sm text-muted-foreground">
                 Сейчас каникулы или сессия — чётность недели условная.
               </span>
+            ) : null}
+            {settings.newYear ? (
+              <NewYearCountdown now={now} tz={tz} deadlines={deadlines} />
             ) : null}
           </motion.div>
           {settings.description ? (

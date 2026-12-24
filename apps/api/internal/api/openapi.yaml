@@ -655,8 +655,9 @@ components:
         links:
           type: array
           items: { $ref: "#/components/schemas/Link" }
+        newYear: { type: boolean, description: "Новогоднее оформление сайта включено" }
         updatedAt: { $ref: "#/components/schemas/DateTime" }
-      required: [siteTitle, groupName, description, semesterStart, semesterEnd, firstWeekParity, timezone, links, updatedAt]
+      required: [siteTitle, groupName, description, semesterStart, semesterEnd, firstWeekParity, timezone, links, newYear, updatedAt]
 
     Week:
       type: object

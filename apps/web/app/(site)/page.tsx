@@ -64,6 +64,7 @@ export default async function HomePage() {
           week={home.week}
           now={home.now}
           group={scope.group}
+          deadlines={home.upcomingDeadlines}
         />
         <ScopeSwitch group={scope.group} all={scope.all} />
       </div>

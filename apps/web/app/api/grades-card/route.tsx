@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 
+import { getSettings } from "@/lib/api/public";
 import { type GradesCard, renderGradesCard } from "@/lib/report/grades-card";
 import { denyReport, fetchAvatars, pngResponse } from "@/lib/report/kit";
 
@@ -22,6 +23,12 @@ export async function POST(req: NextRequest) {
   if (!Array.isArray(card?.subjects) || card.subjects.length === 0) {
     return NextResponse.json({ error: "Нет предметов" }, { status: 400 });
   }
-  const avatars = await fetchAvatars([card.photoUrl]);
-  return pngResponse(await renderGradesCard(card, avatars));
+  const [avatars, newYear] = await Promise.all([
+    fetchAvatars([card.photoUrl]),
+    getSettings().then(
+      (r) => r.settings.newYear,
+      () => false,
+    ),
+  ]);
+  return pngResponse(await renderGradesCard(card, avatars, newYear));
 }

@@ -9,6 +9,8 @@ import {
   USEFUL_LINK,
 } from "@/components/site/nav-config";
 import { NavLinks } from "@/components/site/nav-links";
+import { Garland } from "@/components/site/new-year/garland";
+import { SantaHat } from "@/components/site/new-year/santa-hat";
 import { SearchDialog } from "@/components/site/search-dialog";
 import { UserMenu } from "@/components/site/user-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -37,7 +39,12 @@ export function SiteHeader({ site }: { site: SettingsResponse }) {
           href="/"
           className="flex items-center gap-2 rounded-lg font-heading text-lg font-bold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <ItmoLogo size={36} />
+          <span className="relative">
+            <ItmoLogo size={36} />
+            {site.settings.newYear ? (
+              <SantaHat className="absolute -top-3 -right-3 w-7 rotate-[18deg]" />
+            ) : null}
+          </span>
           <span>{site.settings.siteTitle}</span>
         </Link>
         {/* Шапка и так полна: «Полезное» и страницы — на главной, в подвале и в мобильном меню. */}
@@ -48,6 +55,7 @@ export function SiteHeader({ site }: { site: SettingsResponse }) {
           <UserMenu className="ml-0.5" />
         </div>
       </div>
+      {site.settings.newYear ? <Garland /> : null}
     </header>
   );
 }

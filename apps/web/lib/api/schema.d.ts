@@ -55,6 +55,8 @@ export type Settings = {
   firstWeekParity: Parity;
   timezone: string;
   links: Link[];
+  /** Новогоднее оформление сайта включено */
+  newYear: boolean;
   updatedAt: DateTime;
 };
 

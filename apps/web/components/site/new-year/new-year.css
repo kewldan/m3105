@@ -1,0 +1,15 @@
+/* Лампочки гаснут по очереди; при reduced motion globals.css их останавливает. */
+@keyframes ny-twinkle {
+  0%,
+  60%,
+  100% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.35;
+  }
+}
+
+.ny-bulb {
+  animation: ny-twinkle 2.4s ease-in-out infinite;
+}

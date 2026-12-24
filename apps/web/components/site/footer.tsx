@@ -6,6 +6,7 @@ import {
   SERIES_LINK,
   USEFUL_LINK,
 } from "@/components/site/nav-config";
+import { SnowToggle } from "@/components/site/new-year/snow-toggle";
 import type { Settings } from "@/lib/api/types";
 
 const REPO = "https://github.com/kewldan/m3105";
@@ -64,6 +65,7 @@ export function SiteFooter({
             {settings.siteTitle}
           </span>
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {settings.newYear ? <SnowToggle /> : null}
             <Commit label="фронт" sha={process.env.NEXT_PUBLIC_GIT_SHA ?? ""} />
             <Commit label="бэк" sha={apiCommit} />
             <a

@@ -26,7 +26,8 @@ type Options struct {
 	Poll bool
 	// AdminChatID is the only chat allowed to press inline buttons (account approval).
 	AdminChatID int64
-	// Reports renders practice reports for the refresh button; nil without WEB_URL.
+	// Reports renders practice reports for the refresh button and score cards;
+	// nil without WEB_URL.
 	Reports *Reports
 }
 
@@ -60,7 +61,7 @@ var commands = []Command{
 	{Command: "start", Description: "Меню и подписка на уведомления"},
 	{Command: "deadlines", Description: "Ближайшие дедлайны несданных лаб"},
 	{Command: "labs", Description: "Все лабы семестра"},
-	{Command: "grades", Description: "Мои баллы и место в рейтинге"},
+	{Command: "grades", Description: "Мои баллы, место в рейтинге и карточка для друзей"},
 	{Command: "notify", Description: "Включить или выключить уведомления"},
 	{Command: "help", Description: "Что умеет бот"},
 }
@@ -122,9 +123,13 @@ func (b *Bot) Run(ctx context.Context) {
 
 // parseCommand returns the dispatch key for an incoming message: for slash
 // commands it is the bare command without arguments and bot mention, for
-// everything else (reply-keyboard buttons) the trimmed text as is.
+// everything else (reply-keyboard buttons) the trimmed text as is. The word
+// "баллы" typed by hand is /grades: Telegram has no Cyrillic commands.
 func parseCommand(text string) string {
 	cmd := strings.TrimSpace(text)
+	if strings.EqualFold(strings.TrimPrefix(cmd, "/"), "баллы") {
+		return "/grades"
+	}
 	if !strings.HasPrefix(cmd, "/") {
 		return cmd
 	}
@@ -168,7 +173,7 @@ func helpText(site string) string {
 		"• Сообщает о новых лабах сразу после публикации.\n" +
 		"• Каждое утро напоминает о несданных лабах, у которых дедлайн в ближайшие дни.\n" +
 		"• /deadlines — дедлайны несданных лаб, /labs — все лабы семестра.\n" +
-		"• /grades — баллы и место в рейтинге; когда баллы в таблице меняются, бот пишет сам.\n" +
+		"• /grades или «баллы» — баллы, место в рейтинге и карточка, которую можно переслать друзьям; когда баллы в таблице меняются, бот пишет сам.\n" +
 		"• /notify — включить или выключить уведомления.\n\n" +
 		"Если войти на <a href=\"" + strings.TrimRight(site, "/") + "/login\">сайте</a> через Telegram и отмечать сданные лабы, бот перестанет напоминать о них."
 }
@@ -418,11 +423,11 @@ func (b *Bot) pruneJournal(ctx context.Context) {
 }
 
 func (b *Bot) grades(ctx context.Context, chatID, telegramID int64) error {
-	isu, err := b.store.GetUserISUByTelegramID(ctx, telegramID)
+	user, err := b.store.GetUserByTelegramID(ctx, telegramID)
 	if err != nil && !errors.Is(err, httpx.ErrNotFound) {
 		return err
 	}
-	rows, err := b.store.ListGradesByISU(ctx, isu)
+	rows, err := b.store.ListGradesByISU(ctx, user.ISU)
 	if err != nil {
 		return err
 	}
@@ -438,7 +443,13 @@ func (b *Bot) grades(ctx context.Context, chatID, telegramID int64) error {
 			}
 		}
 	}
-	return b.api.SendHTML(ctx, chatID, gradesMessage(b.opts.SiteURL, lines, isu != ""), SendOptions{ReplyMarkup: menu, DisablePreview: true})
+	if err := b.api.SendHTML(ctx, chatID, gradesMessage(b.opts.SiteURL, lines, user.ISU != ""), SendOptions{ReplyMarkup: menu, DisablePreview: true}); err != nil {
+		return err
+	}
+	if len(lines) == 0 || b.opts.Reports == nil {
+		return nil
+	}
+	return b.sendGradesCard(ctx, chatID, user, lines)
 }
 
 // notifyGrades tells students about score changes found by the last sync.

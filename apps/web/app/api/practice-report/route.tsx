@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { isNotFound } from "@/lib/api/client";
 import { getPracticeSession, getSettings } from "@/lib/api/public";
+import { denyReport, fetchAvatars, pngResponse } from "@/lib/report/kit";
 import { renderPracticeReport } from "@/lib/report/practice-report";
 
 /**
@@ -15,17 +16,8 @@ import { renderPracticeReport } from "@/lib/report/practice-report";
  * `/api/:path*` → Go (afterFiles проверяется раньше динамических роутов).
  */
 export async function GET(req: NextRequest) {
-  const secret = process.env.REVALIDATE_TOKEN;
-  if (secret) {
-    if (req.headers.get("authorization") !== `Bearer ${secret}`) {
-      return NextResponse.json({ error: "Неверный токен" }, { status: 401 });
-    }
-  } else if (process.env.NODE_ENV === "production") {
-    return NextResponse.json(
-      { error: "REVALIDATE_TOKEN не настроен" },
-      { status: 503 },
-    );
-  }
+  const denied = denyReport(req);
+  if (denied) return denied;
 
   const id = Number(req.nextUrl.searchParams.get("id"));
   if (!Number.isInteger(id) || id <= 0) {
@@ -46,40 +38,8 @@ export async function GET(req: NextRequest) {
   const png = await renderPracticeReport({
     session,
     settings,
-    avatars: await fetchAvatars(session),
+    avatars: await fetchAvatars(session.queue.map((e) => e.user.photoUrl)),
     now: new Date(),
   });
-  return new Response(new Uint8Array(png), {
-    headers: { "Content-Type": "image/png", "Cache-Control": "no-store" },
-  });
-}
-
-/** Аватарки участников с API (превью 160 px); не скачалась — останутся инициалы. */
-async function fetchAvatars(
-  session: Awaited<ReturnType<typeof getPracticeSession>>,
-): Promise<Map<string, Uint8Array>> {
-  const base = (process.env.API_URL ?? "http://localhost:8080").replace(
-    /\/$/,
-    "",
-  );
-  const urls = new Set<string>();
-  for (const e of session.queue) if (e.user.photoUrl) urls.add(e.user.photoUrl);
-  const out = new Map<string, Uint8Array>();
-  await Promise.all(
-    [...urls].map(async (url) => {
-      if (!url.startsWith("/")) return;
-      try {
-        const res = await fetch(`${base}${url}?w=160`, {
-          cache: "no-store",
-          signal: AbortSignal.timeout(3000),
-        });
-        if (!res.ok || !res.headers.get("content-type")?.startsWith("image/"))
-          return;
-        out.set(url, new Uint8Array(await res.arrayBuffer()));
-      } catch {
-        // Без аватарки: в кружке инициалы.
-      }
-    }),
-  );
-  return out;
+  return pngResponse(png);
 }

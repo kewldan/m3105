@@ -1,11 +1,7 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-
 import {
   BookOpen,
   Clock,
   type IconNode,
-  icons,
   List,
   Lock,
   LockOpen,
@@ -15,9 +11,8 @@ import {
   Undo,
   Users,
 } from "lucide";
-import { createElement, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { render } from "takumi-js";
-import { Renderer } from "takumi-js/node";
 
 import type {
   Participant,
@@ -27,7 +22,17 @@ import type {
   SubjectColor,
 } from "@/lib/api/types";
 import { fmtDate, fmtTime, inTz, plural, WEEKDAYS_FULL } from "@/lib/format";
-import { subjectIcon } from "@/lib/subject-icons";
+import {
+  ACCENT,
+  Avatar,
+  C,
+  ellipsis,
+  heading,
+  renderer,
+  rgba,
+  Svg,
+  subjectIconNode,
+} from "@/lib/report/kit";
 
 /**
  * Картинка «Кто сдаёт» для Telegram-бота: одна сдача, очередь защит и теормин
@@ -43,97 +48,8 @@ export const REPORT_WIDTH = 1600;
  */
 export const REPORT_SCALE = 1.6;
 
-const C = {
-  bg: "#0b0b0f",
-  card: "#141419",
-  cardBorder: "#24242b",
-  row: "#1c1c22",
-  chipMuted: "#2a2a31",
-  text: "#fafafa",
-  textSoft: "#e4e4e7",
-  muted: "#a1a1aa",
-  gray: "#d4d4d8",
-  amber: "#ffd230",
-};
-
-/** Tailwind 4: 500 — заливка, 300 — текст на тёмном. */
-const ACCENT: Record<SubjectColor, [string, string]> = {
-  blue: ["#2b7fff", "#8ec5ff"],
-  indigo: ["#615fff", "#a3b3ff"],
-  violet: ["#8e51ff", "#c4b4ff"],
-  cyan: ["#00b8db", "#53eafd"],
-  teal: ["#00bba7", "#46ecd5"],
-  emerald: ["#00bc7d", "#5ee9b5"],
-  amber: ["#fe9a00", "#ffd230"],
-  orange: ["#ff6900", "#ffb86a"],
-  rose: ["#ff2056", "#ffa1ad"],
-  slate: ["#62748e", "#cad5e2"],
-};
-
-/** Фон и буквы инициалов, когда аватарки нет; цвет закреплён за аккаунтом. */
-const AVATAR: [string, string][] = [
-  ["rgba(43,127,255,0.22)", "#bedbff"],
-  ["rgba(0,184,219,0.22)", "#a2f4fd"],
-  ["rgba(254,154,0,0.22)", "#fee685"],
-  ["rgba(142,81,255,0.22)", "#ddd6ff"],
-  ["rgba(0,188,125,0.22)", "#a4f4cf"],
-  ["rgba(255,32,86,0.22)", "#ffccd3"],
-];
-
 /** Ширина панели теормина справа от очереди. */
 const THEORY_WIDTH = 440;
-
-function rgba(hex: string, alpha: number): string {
-  const n = Number.parseInt(hex.slice(1), 16);
-  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${alpha})`;
-}
-
-const heading = { fontFamily: "Manrope", fontWeight: 700 } as const;
-const ellipsis = {
-  whiteSpace: "nowrap",
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-} as const;
-
-/**
- * Иконка lucide как `<svg>` из данных пакета `lucide`: компоненты lucide-react
- * в роуте собираются под react-server, и takumi не может вызвать их клиентский `Icon`.
- */
-function Svg({
-  node,
-  size,
-  color,
-  strokeWidth = 2,
-}: {
-  node: IconNode;
-  size: number;
-  color: string;
-  strokeWidth?: number;
-}) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color}
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      {node.map(([tag, attrs]) =>
-        createElement(tag, { key: JSON.stringify(attrs), ...attrs }),
-      )}
-    </svg>
-  );
-}
-
-/** Данные иконки предмета: ключ из `subject-icons` → имя иконки lucide. */
-function subjectIconNode(key: string | null | undefined): IconNode {
-  const name = subjectIcon(key).displayName ?? "";
-  return icons[name as keyof typeof icons] ?? BookOpen;
-}
 
 export type ReportInput = {
   session: PracticeSessionView;
@@ -182,15 +98,6 @@ function dayDiff(a: Date, b: Date, tz: string): number {
     return Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 86_400_000;
   };
   return Math.round(day(b) - day(a));
-}
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter((w) => /\p{L}/u.test(w[0] ?? ""))
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join("");
 }
 
 /** «М3105» → «5»: группа бейджем с последней цифрой. */
@@ -353,57 +260,6 @@ function LateMark() {
       }}
     >
       <Svg node={Clock} size={20} color={C.amber} strokeWidth={2.4} />
-    </div>
-  );
-}
-
-function Avatar({
-  user,
-  avatars,
-  size,
-}: {
-  user: QueueEntry["user"];
-  avatars: Map<string, Uint8Array>;
-  size: number;
-}) {
-  const [bg, fg] = AVATAR[user.id % AVATAR.length];
-  const src = user.photoUrl && avatars.has(user.photoUrl) ? user.photoUrl : "";
-  return (
-    <div
-      style={{
-        display: "flex",
-        position: "relative",
-        flexShrink: 0,
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        background: bg,
-        alignItems: "center",
-        justifyContent: "center",
-        overflow: "hidden",
-      }}
-    >
-      <span style={{ ...heading, fontSize: 19, lineHeight: 1, color: fg }}>
-        {initials(user.name)}
-      </span>
-      {src ? (
-        // biome-ignore lint/performance/noImgElement: рендер takumi, не страница
-        <img
-          src={src}
-          alt=""
-          width={size}
-          height={size}
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            width: size,
-            height: size,
-            objectFit: "cover",
-            borderRadius: size / 2,
-          }}
-        />
-      ) : null}
     </div>
   );
 }
@@ -1035,30 +891,6 @@ function Report({ session: s, settings, avatars, now }: ReportInput) {
       </div>
     </div>
   );
-}
-
-let rendererPromise: Promise<Renderer> | null = null;
-
-/** Один рендерер на процесс: шрифты из public/og регистрируются один раз. */
-function renderer(): Promise<Renderer> {
-  rendererPromise ??= (async () => {
-    const r = new Renderer();
-    const font = (file: string) =>
-      readFile(path.join(process.cwd(), "public", "og", file));
-    const [inter400, inter700, manrope700] = await Promise.all([
-      font("Inter-400.ttf"),
-      font("Inter-700.ttf"),
-      font("Manrope-700.ttf"),
-    ]);
-    await r.registerFont({ name: "Inter", data: inter400, weight: 400 });
-    await r.registerFont({ name: "Inter", data: inter700, weight: 700 });
-    await r.registerFont({ name: "Manrope", data: manrope700, weight: 700 });
-    return r;
-  })();
-  rendererPromise.catch(() => {
-    rendererPromise = null;
-  });
-  return rendererPromise;
 }
 
 /** PNG отчёта по сдаче, REPORT_WIDTH × REPORT_SCALE пикселей в ширину. */

@@ -19,8 +19,9 @@ import (
 // ADMIN_CHAT_ID or WEB_URL.
 var ErrReportUnavailable = errors.New("practice report is not configured")
 
-// Reports fetches the "who defends" picture of a practice session from the web
-// app, which renders it with takumi (GET /api/practice-report?id=…).
+// Reports fetches pictures from the web app, which renders them with takumi:
+// "who defends" of a practice session (GET /api/practice-report?id=…) and a
+// student's score card (POST /api/grades-card).
 type Reports struct {
 	url   string
 	token string
@@ -34,15 +35,19 @@ func NewReports(webURL, token string) *Reports {
 	if webURL == "" {
 		return nil
 	}
-	return &Reports{url: webURL + "/api/practice-report?id=", token: token, hc: &http.Client{Timeout: 20 * time.Second}}
+	return &Reports{url: webURL, token: token, hc: &http.Client{Timeout: 20 * time.Second}}
 }
 
 // Render returns the PNG of the session report.
 func (r *Reports) Render(ctx context.Context, sessionID int64) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.url+strconv.FormatInt(sessionID, 10), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.url+"/api/practice-report?id="+strconv.FormatInt(sessionID, 10), nil)
 	if err != nil {
 		return nil, err
 	}
+	return r.fetch(req)
+}
+
+func (r *Reports) fetch(req *http.Request) ([]byte, error) {
 	if r.token != "" {
 		req.Header.Set("Authorization", "Bearer "+r.token)
 	}

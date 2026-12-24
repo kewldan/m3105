@@ -112,6 +112,9 @@ func TestParseCommand(t *testing.T) {
 		btnNotify:             btnNotify,
 		btnSite:               btnSite,
 		"привет бот":          "привет бот",
+		"баллы":               "/grades",
+		" Баллы ":             "/grades",
+		"/баллы":              "/grades",
 	}
 	for in, want := range cases {
 		if got := parseCommand(in); got != want {

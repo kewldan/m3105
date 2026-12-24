@@ -473,13 +473,6 @@ func (s *Store) MarkGradeNotified(ctx context.Context, c GradeChange) error {
 		WHERE source_id = $1 AND row_key = $2`, c.SourceID, c.RowKey, c.Total, c.Parts, c.Details)
 }
 
-// GetUserISUByTelegramID returns the ISU of the account bound to a Telegram user.
-func (s *Store) GetUserISUByTelegramID(ctx context.Context, tgID int64) (string, error) {
-	var isu string
-	err := s.db.QueryRow(ctx, `SELECT COALESCE(isu, '') FROM users WHERE telegram_id = $1`, tgID).Scan(&isu)
-	return isu, wrap(err)
-}
-
 // BadgeGrade is one subject on a student's score badge.
 type BadgeGrade struct {
 	SourceID     int64      `db:"source_id"`

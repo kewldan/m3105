@@ -18,6 +18,7 @@ import { DoneToggle } from "@/components/site/labs/done-toggle";
 import { useLabsDone } from "@/components/site/labs/use-labs-done";
 import { SubjectBadge } from "@/components/site/subject-badge";
 import { loginHref } from "@/components/site/user-menu";
+import { Button } from "@/components/ui/button";
 import {
   Combobox,
   ComboboxContent,
@@ -55,11 +56,14 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
 type SubjectOption = { value: string; label: string };
 
 export function LabsBrowser({
-  labs,
+  labs: all,
+  archive = [],
   now,
   tz,
 }: {
   labs: Lab[];
+  /** Slugs of the subjects of other semesters: hidden until asked for. */
+  archive?: string[];
   now: string;
   tz: string;
 }) {
@@ -70,6 +74,13 @@ export function LabsBrowser({
   const [status, setStatus] = useState<StatusFilter>("all");
   const [sort, setSort] = useState<Sort>("deadline");
   const [hideDone, setHideDone] = useState(true);
+  const [showArchive, setShowArchive] = useState(false);
+  const labs = useMemo(
+    () =>
+      showArchive ? all : all.filter((l) => !archive.includes(l.subjectSlug)),
+    [all, archive, showArchive],
+  );
+  const hasArchive = all.some((l) => archive.includes(l.subjectSlug));
 
   const subjectOptions = useMemo<SubjectOption[]>(() => {
     const map = new Map<string, string>();
@@ -132,6 +143,17 @@ export function LabsBrowser({
         icon={FlaskConicalIcon}
         title="Лаб пока нет"
         description="Как только преподаватели выдадут задания, они появятся здесь."
+        action={
+          hasArchive ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowArchive(true)}
+            >
+              Показать прошлые семестры
+            </Button>
+          ) : undefined
+        }
       />
     );
   }
@@ -253,8 +275,22 @@ export function LabsBrowser({
         </ToggleGroup>
       </div>
 
-      <div className="text-sm text-muted-foreground" aria-live="polite">
-        {filtered.length} {plural(filtered.length, "лаба", "лабы", "лаб")}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+        <span aria-live="polite">
+          {filtered.length} {plural(filtered.length, "лаба", "лабы", "лаб")}
+        </span>
+        {hasArchive ? (
+          <div className="flex items-center gap-2">
+            <Switch
+              id="labs-archive"
+              checked={showArchive}
+              onCheckedChange={setShowArchive}
+            />
+            <Label htmlFor="labs-archive" className="font-normal">
+              Прошлые семестры
+            </Label>
+          </div>
+        ) : null}
       </div>
 
       {filtered.length === 0 ? (

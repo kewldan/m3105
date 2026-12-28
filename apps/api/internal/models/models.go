@@ -86,7 +86,9 @@ type Settings struct {
 	Timezone        string      `db:"timezone" json:"timezone"`
 	Links           []Link      `db:"links" json:"links"`
 	// NewYear turns on the festive look: snow, a garland, the countdown.
-	NewYear   bool      `db:"new_year" json:"newYear"`
+	NewYear bool `db:"new_year" json:"newYear"`
+	// Semester is the current one (1–12): subjects of the others are an archive.
+	Semester  int       `db:"semester" json:"semester"`
 	UpdatedAt time.Time `db:"updated_at" json:"updatedAt"`
 }
 
@@ -115,6 +117,7 @@ func (s *Settings) Validate() error {
 	if s.SemesterStart.Valid && s.SemesterEnd.Valid && s.SemesterEnd.Time.Before(s.SemesterStart.Time) {
 		ve.Add("semesterEnd", "Конец семестра раньше начала")
 	}
+	checkSemester(ve, s.Semester)
 	if s.Links == nil {
 		s.Links = []Link{}
 	}
@@ -124,6 +127,14 @@ func (s *Settings) Validate() error {
 		return ve
 	}
 	return nil
+}
+
+// checkSemester accepts 1–12 and 0, which means "leave as is" (a new subject
+// gets the current semester).
+func checkSemester(ve *httpx.ValidationError, n int) {
+	if n < 0 || n > 12 {
+		ve.Add("semester", "Номер семестра — от 1 до 12")
+	}
 }
 
 // ---------- Subjects ----------
@@ -141,7 +152,9 @@ type Subject struct {
 	Lecturer        string   `db:"lecturer" json:"lecturer"`
 	PracticeTeacher string   `db:"practice_teacher" json:"practiceTeacher"`
 	// TheoryMin: на сдачах можно отметиться на теормин по лабе.
-	TheoryMin   bool      `db:"theory_min" json:"theoryMin"`
+	TheoryMin bool `db:"theory_min" json:"theoryMin"`
+	// Semester is when the subject is taught, see Settings.Semester.
+	Semester    int       `db:"semester" json:"semester"`
 	Description string    `db:"description" json:"description"`
 	Links       []Link    `db:"links" json:"links"`
 	Position    int       `db:"position" json:"position"`
@@ -161,6 +174,7 @@ type SubjectInput struct {
 	Lecturer        string   `json:"lecturer"`
 	PracticeTeacher string   `json:"practiceTeacher"`
 	TheoryMin       bool     `json:"theoryMin"`
+	Semester        int      `json:"semester"`
 	Description     string   `json:"description"`
 	Links           []Link   `json:"links"`
 	Position        int      `json:"position"`
@@ -189,6 +203,7 @@ func (in *SubjectInput) Validate() error {
 	if !validColor(in.Color) {
 		ve.Add("color", "Неизвестный цвет")
 	}
+	checkSemester(ve, in.Semester)
 	in.Icon = strings.TrimSpace(strings.ToLower(in.Icon))
 	if len(in.Icon) > 40 || !slug.Valid(in.Icon) && in.Icon != "" {
 		ve.Add("icon", "Некорректная иконка")

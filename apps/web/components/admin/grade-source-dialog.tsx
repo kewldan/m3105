@@ -117,6 +117,8 @@ const schema = z.object({
   enabled: z.boolean(),
   membersOnly: z.boolean(),
   passFail: z.boolean(),
+  examMax: z.string().regex(/^(\d+([.,]\d+)?)?$/, "Число"),
+  examAdmission: z.string().regex(/^(\d+([.,]\d+)?)?$/, "Число"),
   parentId: z.string(),
   columns: z.string().superRefine((v, ctx) => {
     const res = parseColumns(v);
@@ -137,6 +139,9 @@ type FormValues = z.infer<typeof schema>;
 
 const NO_PARENT = "none";
 
+const pointsToText = (v: number) => String(v).replace(".", ",");
+const parsePoints = (v: string) => Number(v.replace(",", ".") || 0);
+
 // Значения под таблицу баллов по программированию: вкладка на группу,
 // пять лаб по 12 баллов и экзамен на 40; у лабы блок «- + D 12»: плюсик
 // и минус — ±4%, ступени просрочки срезают лабу до 85, 65 и 50%.
@@ -155,6 +160,8 @@ const EMPTY: FormValues = {
   enabled: true,
   membersOnly: false,
   passFail: false,
+  examMax: "",
+  examAdmission: "",
   parentId: NO_PARENT,
   columns: columnsToText([
     ...[1, 2, 3, 4, 5].map((n) => ({
@@ -226,6 +233,10 @@ export function GradeSourceDialog({
             enabled: source.enabled,
             membersOnly: source.membersOnly,
             passFail: source.passFail,
+            examMax: source.examMax ? pointsToText(source.examMax) : "",
+            examAdmission: source.examAdmission
+              ? pointsToText(source.examAdmission)
+              : "",
             parentId: source.parentId ? String(source.parentId) : NO_PARENT,
             columns: columnsToText(source.columns),
             labTheory: source.scheme.theory,
@@ -259,6 +270,8 @@ export function GradeSourceDialog({
       enabled: values.enabled,
       membersOnly: values.membersOnly,
       passFail: values.passFail,
+      examMax: parsePoints(values.examMax),
+      examAdmission: parsePoints(values.examAdmission),
       parentId: values.parentId === NO_PARENT ? null : Number(values.parentId),
       columns,
       scheme: schemeFromValues(values),
@@ -489,6 +502,38 @@ export function GradeSourceDialog({
               id="gs-factors"
               className="font-mono"
               {...form.register("labFactors")}
+            />
+          </FormField>
+        </FormGrid>
+      </FormSection>
+
+      <FormSection
+        title="Экзамен"
+        description="Сайт посчитает каждому, сколько баллов нужно на экзамене до 3, 4 и 5. Балл за экзамен узнаётся по столбцу разбивки с ключом exam; если такого столбца нет, после экзамена обнулите максимум — иначе прогноз останется висеть."
+      >
+        <FormGrid>
+          <FormField
+            label="Максимум за экзамен"
+            htmlFor="gs-exam-max"
+            description="Пусто — без прогноза."
+            error={errors.examMax?.message}
+          >
+            <Input
+              id="gs-exam-max"
+              inputMode="decimal"
+              {...form.register("examMax")}
+            />
+          </FormField>
+          <FormField
+            label="Допуск"
+            htmlFor="gs-exam-admission"
+            description="Сколько баллов нужно набрать до экзамена; пусто — допуска нет."
+            error={errors.examAdmission?.message}
+          >
+            <Input
+              id="gs-exam-admission"
+              inputMode="decimal"
+              {...form.register("examAdmission")}
             />
           </FormField>
         </FormGrid>

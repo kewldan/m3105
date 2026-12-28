@@ -360,4 +360,6 @@ type MeResponse struct {
 	Grades          []MyGrade  `json:"grades"`
 	// EditorScopes are the student's editor roles ("stream:1", "group:М3105").
 	EditorScopes []string `json:"editorScopes"`
+	// BotSubscribed: the bot has a chat with the student and may write to it.
+	BotSubscribed bool `json:"botSubscribed"`
 }

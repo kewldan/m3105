@@ -172,6 +172,7 @@ func helpText(site string) string {
 	return "🤖 <b>Учебный бот</b>\n\n" +
 		"• Сообщает о новых лабах сразу после публикации.\n" +
 		"• Каждое утро напоминает о несданных лабах, у которых дедлайн в ближайшие дни.\n" +
+		"• Вечером накануне экзамена напомнит время и аудиторию.\n" +
 		"• /deadlines — дедлайны несданных лаб, /labs — все лабы семестра.\n" +
 		"• /grades или «баллы» — баллы, место в рейтинге и карточка, которую можно переслать друзьям; когда баллы в таблице меняются, бот пишет сам.\n" +
 		"• /notify — включить или выключить уведомления.\n\n" +
@@ -274,6 +275,7 @@ func (b *Bot) schedule(ctx context.Context) {
 	for {
 		b.announceNewLabs(ctx)
 		b.sendDigests(ctx)
+		b.remindExams(ctx)
 		b.notifyGrades(ctx)
 		b.notifyBars(ctx)
 		b.pruneJournal(ctx)
@@ -435,13 +437,26 @@ func (b *Bot) grades(ctx context.Context, chatID, telegramID int64) error {
 	if err != nil {
 		return err
 	}
-	var lines []gradeLine
+	st, err := b.store.GetSettings(ctx)
+	if err != nil {
+		return err
+	}
+	var lines, past []gradeLine
 	for _, r := range rows {
 		for _, s := range sources {
-			if s.ID == r.SourceID {
+			if s.ID != r.SourceID {
+				continue
+			}
+			if s.Semester == st.Semester {
 				lines = append(lines, gradeLine{Source: s, Row: r})
+			} else {
+				past = append(past, gradeLine{Source: s, Row: r})
 			}
 		}
+	}
+	// В начале семестра баллов ещё нет — показываем прошлые.
+	if len(lines) == 0 {
+		lines = past
 	}
 	if err := b.api.SendHTML(ctx, chatID, gradesMessage(b.opts.SiteURL, lines, user.ISU != ""), SendOptions{ReplyMarkup: menu, DisablePreview: true}); err != nil {
 		return err

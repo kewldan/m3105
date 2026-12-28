@@ -207,7 +207,7 @@ func (s *Service) save(ctx context.Context, link models.BarsLink, sess *session)
 	if err != nil {
 		return err
 	}
-	subjects, err := s.store.ListSubjects(ctx)
+	subjects, err := s.store.ListSubjectsCurrentFirst(ctx)
 	if err != nil {
 		return err
 	}

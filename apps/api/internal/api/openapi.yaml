@@ -321,7 +321,8 @@ paths:
       description: |
         Полнотекстовый поиск по лабам, конспектам, квизам, ЧаВо, страницам и предметам.
         Русский словарь с учётом словоформ, последнее слово ищется по префиксу (поиск по мере набора),
-        опечатки ловятся триграммами. Результаты отсортированы по релевантности: совпадение в заголовке
+        опечатки ловятся триграммами. Студенты из открытого рейтинга находятся по началу фамилии и имени
+        (от трёх букв). Запрос в английской раскладке («ghtltk»), по которому ничего нет, ищется в русской. Результаты отсортированы по релевантности: совпадение в заголовке
         весит больше, чем в тексте. Пустой запрос и запрос без букв и цифр дают пустой список.
       operationId: search
       parameters:
@@ -656,8 +657,9 @@ components:
           type: array
           items: { $ref: "#/components/schemas/Link" }
         newYear: { type: boolean, description: "Новогоднее оформление сайта включено" }
+        semester: { type: integer, description: "Текущий семестр обучения, 1–12; предметы остальных — архив" }
         updatedAt: { $ref: "#/components/schemas/DateTime" }
-      required: [siteTitle, groupName, description, semesterStart, semesterEnd, firstWeekParity, timezone, links, newYear, updatedAt]
+      required: [siteTitle, groupName, description, semesterStart, semesterEnd, firstWeekParity, timezone, links, newYear, semester, updatedAt]
 
     Week:
       type: object
@@ -707,10 +709,11 @@ components:
               type: array
               items: { $ref: "#/components/schemas/Link" }
             position: { type: integer }
+            semester: { type: integer, description: "В каком семестре предмет, 1–12" }
             createdAt: { $ref: "#/components/schemas/DateTime" }
             updatedAt: { $ref: "#/components/schemas/DateTime" }
             audience: { $ref: "#/components/schemas/Audience" }
-          required: [lecturer, practiceTeacher, theoryMin, description, links, position, createdAt, updatedAt, audience]
+          required: [lecturer, practiceTeacher, theoryMin, description, links, position, semester, createdAt, updatedAt, audience]
 
     SubjectWithCounts:
       allOf:
@@ -904,12 +907,31 @@ components:
         canceled: { type: boolean, description: "Только для `source: practice`: занятие отменено (в ICS — `STATUS:CANCELLED`)" }
       required: [id, source, kind, title, startsAt, endsAt, allDay, location, description, path, url, subject]
 
+    ExamItem:
+      description: Экзамен из календаря и конспект для подготовки к нему
+      allOf:
+        - $ref: "#/components/schemas/CalendarItem"
+        - type: object
+          properties:
+            prep: { oneOf: [{ $ref: "#/components/schemas/PrepNote" }, { type: "null" }] }
+          required: [prep]
+
+    PrepNote:
+      type: object
+      description: Конспект предмета «Подготовка к экзамену»
+      properties:
+        title: { type: string }
+        path: { type: string, description: "Путь на сайте" }
+        trainer: { type: boolean, description: "В конспекте есть раздел «Теормин»: по адресу `path` + `/trainer` — тренажёр" }
+      required: [title, path, trainer]
+
     SearchResult:
       type: object
       properties:
         kind:
           type: string
-          enum: [lab, note, quiz, page, subject]
+          enum: [lab, note, quiz, page, subject, person]
+          description: "`person` — студент из открытого рейтинга, найден по началу фамилии или имени; ссылка ведёт на его строку"
         title: { type: string }
         subtitle: { type: string }
         path: { type: string, description: "Путь на сайте" }
@@ -946,13 +968,18 @@ components:
           type: array
           items: { $ref: "#/components/schemas/CalendarItem" }
           description: Контрольные, экзамены, консультации и сдачи
+        exams:
+          type: array
+          items: { $ref: "#/components/schemas/ExamItem" }
+          description: Экзамены на 45 дней вперёд, включая идущий сейчас; пусто вне сессии
         recentNotes:
           type: array
           items: { $ref: "#/components/schemas/Note" }
         subjects:
           type: array
           items: { $ref: "#/components/schemas/SubjectWithCounts" }
-      required: [settings, week, now, upcomingDeadlines, overdueDeadlines, upcomingEvents, recentNotes, subjects]
+          description: Предметы текущего семестра
+      required: [settings, week, now, upcomingDeadlines, overdueDeadlines, upcomingEvents, exams, recentNotes, subjects]
 
     SubjectResponse:
       type: object
@@ -1133,7 +1160,19 @@ components:
           description: >-
             Только у рейтинга курса (id = −1): столбцы — итоги по предметам (ключ — слаг предмета), итог — их сумма,
             строки — все студенты курса, `labs` пустые
-      required: [id, title, subjectSlug, subjectName, subjectColor, subjectIcon, maxTotal, columns, syncedAt, membersOnly, passFail]
+        semester: { type: integer, description: "Семестр предмета; 0 — у рейтинга курса" }
+        exam:
+          description: Что ещё даёт экзамен; `null` — экзамена нет или он не настроен
+          oneOf: [{ $ref: "#/components/schemas/GradeExam" }, { type: "null" }]
+      required: [id, title, subjectSlug, subjectName, subjectColor, subjectIcon, maxTotal, columns, syncedAt, membersOnly, passFail, semester, exam]
+
+    GradeExam:
+      type: object
+      properties:
+        max: { type: number, description: "Сколько баллов даёт экзамен" }
+        admission: { type: number, description: "Сколько нужно набрать для допуска; 0 — допуска нет" }
+        column: { type: string, description: "Ключ столбца с баллом за экзамен; пусто — отдельного столбца нет" }
+      required: [max, admission, column]
 
     GradeEntry:
       type: object

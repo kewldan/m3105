@@ -40,6 +40,14 @@ func (s *Store) SetBotChatSubscribed(ctx context.Context, chatID int64, on bool)
 	return one[BotChat](ctx, s.db, `UPDATE bot_chats SET subscribed = $2, updated_at = now() WHERE chat_id = $1 RETURNING `+botChatCols, chatID, on)
 }
 
+// BotSubscribed tells whether the bot may write to the account's owner.
+func (s *Store) BotSubscribed(ctx context.Context, userID int64) (bool, error) {
+	var ok bool
+	err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM bot_chats c JOIN users u ON u.telegram_id = c.telegram_id
+		WHERE u.id = $1 AND c.subscribed)`, userID).Scan(&ok)
+	return ok, wrap(err)
+}
+
 // DeleteBotChat forgets a chat (the user blocked the bot).
 func (s *Store) DeleteBotChat(ctx context.Context, chatID int64) error {
 	_, err := s.db.Exec(ctx, `DELETE FROM bot_chats WHERE chat_id = $1`, chatID)
@@ -98,12 +106,15 @@ type BotLab struct {
 }
 
 // ListLabsForTelegramUser returns published labs with a deadline in [from, to], marking the ones the
-// site account linked to telegramID has completed. Without a linked account nothing is marked done.
+// site account linked to telegramID has completed. Without bounds — labs of the current semester. Without a linked account nothing is marked done.
 func (s *Store) ListLabsForTelegramUser(ctx context.Context, telegramID int64, from, to *time.Time) ([]BotLab, error) {
 	q := `SELECT ` + labListCols + `,
 		EXISTS (SELECT 1 FROM lab_completions c JOIN users u ON u.id = c.user_id WHERE u.telegram_id = $1 AND c.lab_id = l.id) AS done
 		FROM labs l JOIN subjects s ON s.id = l.subject_id WHERE l.status = 'published'` + botAudience
 	args := []any{telegramID}
+	if from == nil && to == nil { // «все лабы» — только текущего семестра
+		q += ` AND s.semester = (SELECT semester FROM settings WHERE id = 1)`
+	}
 	if from != nil {
 		args = append(args, *from)
 		q += ` AND l.deadline_at >= $` + itoa(len(args))

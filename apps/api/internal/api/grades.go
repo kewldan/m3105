@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
@@ -104,6 +105,10 @@ func (h *Handler) getGrades(w http.ResponseWriter, r *http.Request) {
 			sources = append(sources, s)
 		}
 	}
+	// Сначала предметы текущего семестра, прошлые — после них.
+	slices.SortStableFunc(sources, func(a, b models.GradeSource) int {
+		return pastSemester(a, sc.Settings.Semester) - pastSemester(b, sc.Settings.Semester)
+	})
 	myGroup := user.GroupName
 	if myGroup == "" {
 		myGroup = sc.Settings.GroupName
@@ -118,7 +123,7 @@ func (h *Handler) getGrades(w http.ResponseWriter, r *http.Request) {
 		resp.Sources[i] = s.Summary()
 	}
 	// Рейтинг курса по всем предметам — последней вкладкой.
-	board := newCourseBoard(sources)
+	board := newCourseBoard(currentSources(sources, sc.Settings.Semester))
 	if board != nil {
 		resp.Sources = append(resp.Sources, board.summary)
 	}
@@ -178,6 +183,23 @@ func (h *Handler) getGrades(w http.ResponseWriter, r *http.Request) {
 		resp.Rows = append(resp.Rows, e)
 	}
 	httpx.JSON(w, http.StatusOK, resp)
+}
+
+func pastSemester(s models.GradeSource, current int) int {
+	if s.Semester == current {
+		return 0
+	}
+	return 1
+}
+
+// currentSources are what the course rating sums: the current semester's
+// subjects, or all of them until its sheets appear.
+func currentSources(sources []models.GradeSource, current int) []models.GradeSource {
+	out := slices.DeleteFunc(slices.Clone(sources), func(s models.GradeSource) bool { return s.Semester != current })
+	if len(out) == 0 {
+		return sources
+	}
+	return out
 }
 
 func deref(s *string) string {

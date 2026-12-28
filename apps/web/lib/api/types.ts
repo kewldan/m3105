@@ -13,8 +13,10 @@ export type Comment = Schema.Comment;
 export type CppCheckResult = Schema.CppCheckResult;
 export type CppDiagnostic = Schema.CppDiagnostic;
 export type CppEdit = Schema.CppEdit;
+export type ExamItem = Schema.ExamItem;
 export type GradeColumn = Schema.GradeColumn;
 export type GradeEntry = Schema.GradeEntry;
+export type GradeExam = Schema.GradeExam;
 export type GradeLab = Schema.GradeLab;
 export type GradeSourceSummary = Schema.GradeSourceSummary;
 export type GradesResponse = Schema.GradesResponse;
@@ -33,6 +35,7 @@ export type PracticeListResponse = Schema.PracticeListResponse;
 export type PracticeSession = Schema.PracticeSession;
 export type PracticeSessionView = Schema.PracticeSessionView;
 export type PracticeSwap = Schema.PracticeSwap;
+export type PrepNote = Schema.PrepNote;
 export type PublicUser = Schema.PublicUser;
 export type Quiz = Schema.Quiz;
 export type QuizOption = Schema.QuizOption;
@@ -84,6 +87,8 @@ export type SubjectInput = {
   description: string;
   links: Link[];
   position: number;
+  /** 1–12; не передан — без изменений, у нового предмета текущий. */
+  semester?: number;
 };
 
 type SubjectJoin = {
@@ -323,6 +328,7 @@ export type BroadcastKind =
   | "practice_moved"
   | "practice_restored"
   | "swap"
+  | "exam"
   | "admin";
 
 /** A bot mailing with delivery counters (/admin/broadcasts). */
@@ -557,6 +563,8 @@ export type MeResponse = {
   grades: MyGrade[];
   /** Editor roles of the student: "stream:1", "group:М3105". */
   editorScopes: string[];
+  /** The student started the bot and gets its messages. */
+  botSubscribed: boolean;
 };
 
 // ---- personal scores from BARS ----
@@ -660,6 +668,10 @@ export type GradeSource = {
   enabled: boolean;
   membersOnly: boolean;
   passFail: boolean;
+  /** What the exam is worth; 0 — no forecast on the site. */
+  examMax: number;
+  /** Points needed to be admitted to it; 0 — none. */
+  examAdmission: number;
   /** The source this one is part of: its sheet syncs into that one. */
   parentId?: number;
   syncedAt: string | null;
@@ -694,6 +706,8 @@ export type GradeSourceInput = {
   enabled: boolean;
   membersOnly: boolean;
   passFail: boolean;
+  examMax: number;
+  examAdmission: number;
   /** Another source of the same subject this sheet adds to; null — none. */
   parentId: number | null;
 };

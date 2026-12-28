@@ -7,7 +7,7 @@ import (
 	"github.com/kewldan/edu3105/apps/api/internal/models"
 )
 
-const subjectCols = `s.id, s.slug, s.name, s.short_name, s.color, s.icon, s.lecturer, s.practice_teacher, s.theory_min, s.description, s.links, s.position, s.created_at, s.updated_at, s.audience`
+const subjectCols = `s.id, s.slug, s.name, s.short_name, s.color, s.icon, s.lecturer, s.practice_teacher, s.theory_min, s.description, s.links, s.position, s.created_at, s.updated_at, s.audience, s.semester`
 
 // SubjectWithCounts adds published-content counters for public listings.
 type SubjectWithCounts struct {
@@ -20,6 +20,13 @@ type SubjectWithCounts struct {
 // ListSubjects returns all subjects ordered by position and name.
 func (s *Store) ListSubjects(ctx context.Context) ([]models.Subject, error) {
 	return many[models.Subject](ctx, s.db, `SELECT `+subjectCols+` FROM subjects s ORDER BY s.position, s.name`)
+}
+
+// ListSubjectsCurrentFirst is ListSubjects with the current semester ahead: a
+// course of two semesters may be there twice under one name.
+func (s *Store) ListSubjectsCurrentFirst(ctx context.Context) ([]models.Subject, error) {
+	return many[models.Subject](ctx, s.db, `SELECT `+subjectCols+` FROM subjects s
+		ORDER BY s.semester <> (SELECT semester FROM settings WHERE id = 1), s.semester DESC, s.position, s.name`)
 }
 
 // ListSubjectsWithCounts returns subjects with published counters. With a
@@ -61,9 +68,9 @@ func (s *Store) CreateSubject(ctx context.Context, in *models.SubjectInput) (mod
 		return models.Subject{}, err
 	}
 	var id int64
-	err = s.db.QueryRow(ctx, `INSERT INTO subjects (slug, name, short_name, color, icon, lecturer, practice_teacher, description, links, position, theory_min)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
-		slug, in.Name, in.ShortName, in.Color, in.Icon, in.Lecturer, in.PracticeTeacher, in.Description, in.Links, in.Position, in.TheoryMin).Scan(&id)
+	err = s.db.QueryRow(ctx, `INSERT INTO subjects (slug, name, short_name, color, icon, lecturer, practice_teacher, description, links, position, theory_min, semester)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,COALESCE(NULLIF($12::int, 0), (SELECT semester FROM settings WHERE id = 1), 1)) RETURNING id`,
+		slug, in.Name, in.ShortName, in.Color, in.Icon, in.Lecturer, in.PracticeTeacher, in.Description, in.Links, in.Position, in.TheoryMin, in.Semester).Scan(&id)
 	if err != nil {
 		return models.Subject{}, wrap(err)
 	}
@@ -80,8 +87,8 @@ func (s *Store) UpdateSubject(ctx context.Context, id int64, in *models.SubjectI
 		return models.Subject{}, err
 	}
 	if err := s.exec(ctx, `UPDATE subjects SET slug=$1, name=$2, short_name=$3, color=$4, icon=$5, lecturer=$6, practice_teacher=$7,
-		description=$8, links=$9, position=$10, theory_min=$11, updated_at=now() WHERE id = $12`,
-		slug, in.Name, in.ShortName, in.Color, in.Icon, in.Lecturer, in.PracticeTeacher, in.Description, in.Links, in.Position, in.TheoryMin, id); err != nil {
+		description=$8, links=$9, position=$10, theory_min=$11, semester=COALESCE(NULLIF($13::int, 0), semester), updated_at=now() WHERE id = $12`,
+		slug, in.Name, in.ShortName, in.Color, in.Icon, in.Lecturer, in.PracticeTeacher, in.Description, in.Links, in.Position, in.TheoryMin, id, in.Semester); err != nil {
 		return models.Subject{}, err
 	}
 	if err := s.setAudience(ctx, "subjects", id, in.Audience); err != nil {

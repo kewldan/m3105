@@ -21,6 +21,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { ClaimPicker } from "@/components/site/auth/claim-picker";
+import { ConnectBot } from "@/components/site/connect-bot";
 import { EmptyState } from "@/components/site/empty-state";
 import { DoneToggle } from "@/components/site/labs/done-toggle";
 import { BarsCard } from "@/components/site/me/bars-card";
@@ -223,6 +224,12 @@ export function Profile({
           </div>
         </section>
       </StaggerItem>
+
+      {me.botSubscribed ? null : (
+        <StaggerItem className="empty:hidden lg:col-span-3">
+          <ConnectBot text="Пишет, когда меняются баллы, напоминает о дедлайнах, сдачах и экзаменах." />
+        </StaggerItem>
+      )}
 
       {me.user.approved ? (
         <StaggerItem className="lg:col-span-3">

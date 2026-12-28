@@ -25,6 +25,7 @@ const KIND: Record<BroadcastKind, string> = {
   practice_moved: "Перенос сдачи",
   practice_restored: "Возврат сдачи",
   swap: "Обмен местами",
+  exam: "Экзамен",
   admin: "Админу",
 };
 const FILTERS = [

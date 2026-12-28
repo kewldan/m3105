@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { SubjectIcon } from "@/components/site/subject-icon";
 import type { SubjectWithCounts } from "@/lib/api/types";
+import type { SemesterGroup } from "@/lib/semester";
 import { cn } from "@/lib/utils";
 
 /**
@@ -12,10 +13,13 @@ import { cn } from "@/lib/utils";
  */
 export function SubjectRail({
   subjects,
+  archive = [],
   active,
   total,
 }: {
   subjects: SubjectWithCounts[];
+  /** Other semesters, listed after the current one. */
+  archive?: SemesterGroup[];
   active?: string;
   total: number;
 }) {
@@ -27,14 +31,25 @@ export function SubjectRail({
       count: total,
       icon: null as string | null,
       color: "" as SubjectWithCounts["color"] | "",
+      heading: "",
     },
-    ...subjects.map((s) => ({
+    ...[
+      ...subjects.map((s) => ({ s, heading: "" })),
+      ...archive.flatMap((g) =>
+        g.subjects.map((s, i) => ({
+          s,
+          heading: i === 0 ? `${g.semester} семестр` : "",
+        })),
+      ),
+    ].map(({ s, heading }) => ({
       slug: s.slug,
       name: s.name,
       shortName: s.shortName || s.name,
       count: s.notesCount,
       icon: s.icon as string | null,
       color: s.color as SubjectWithCounts["color"] | "",
+      /** Подпись семестра над первым его предметом. */
+      heading,
     })),
   ];
 
@@ -97,6 +112,11 @@ export function SubjectRail({
           const isActive = (active ?? "") === it.slug;
           return (
             <li key={it.slug || "all"}>
+              {it.heading ? (
+                <div className="px-2 pt-4 pb-1 text-xs font-medium text-muted-foreground">
+                  {it.heading}
+                </div>
+              ) : null}
               <Link
                 href={
                   it.slug

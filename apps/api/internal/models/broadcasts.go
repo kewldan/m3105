@@ -9,6 +9,7 @@ import (
 const (
 	BroadcastLab              = "lab"
 	BroadcastDigest           = "digest"
+	BroadcastExam             = "exam"
 	BroadcastGrades           = "grades"
 	BroadcastBars             = "bars"
 	BroadcastPracticeCanceled = "practice_canceled"

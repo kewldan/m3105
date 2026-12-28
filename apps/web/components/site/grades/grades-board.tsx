@@ -17,6 +17,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { ConnectBot } from "@/components/site/connect-bot";
 import { EmptyState } from "@/components/site/empty-state";
 import {
   buildOpponents,
@@ -25,6 +26,7 @@ import {
   type Sheet,
 } from "@/components/site/grades/compare-dialog";
 import { CourseFilters } from "@/components/site/grades/course-filters";
+import { ExamForecast } from "@/components/site/grades/exam-forecast";
 import { FairnessBoard } from "@/components/site/grades/fairness-board";
 import { Insight } from "@/components/site/grades/insight";
 import {
@@ -755,6 +757,7 @@ function MyResult({
               />
             </>
           )}
+          <ExamForecast total={me.total} parts={me.parts} source={source} />
           {ranked.length > 1 ? (
             <Button variant="outline" size="sm" onClick={onCompare}>
               <GitCompareArrowsIcon data-icon="inline-start" />
@@ -768,13 +771,20 @@ function MyResult({
 }
 
 /** Rating of one score sheet: my result, distribution and the list by scope. */
-export function GradesBoard({ initial }: { initial: GradesResponse }) {
+export function GradesBoard({
+  initial,
+  initialQuery = "",
+}: {
+  initial: GradesResponse;
+  /** Name from the site search: opens the course list filtered by it. */
+  initialQuery?: string;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const { me: ctxMe } = useUser();
   const [raw, setData] = useState(initial);
   const [loading, setLoading] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   // Фильтр рейтинга курса: пока его не трогали — по умолчанию, выбор
   // запоминается между заходами.
   const [pickedFilter, setPickedFilter] = useState<CourseFilter | null>(null);
@@ -827,7 +837,7 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
   const grouped = !source?.membersOnly;
   const hasGroup = grouped && data.rows.some((r) => r.group === myGroup);
   const [pickedScope, setScope] = useState<Scope>(
-    hasGroup ? "group" : "course",
+    hasGroup && !initialQuery ? "group" : "course",
   );
   const labCols: GradeColumn[] = useMemo(
     () => (source ? labColumns(source.columns, data.rows) : []),
@@ -943,6 +953,9 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
     }
   };
 
+  // Таблицы прошлых семестров подписаны, иначе матан-1 и матан-2 не отличить.
+  const semester = Math.max(0, ...data.sources.map((s) => s.semester));
+
   if (!source) {
     return (
       <EmptyState
@@ -971,6 +984,11 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
                 size="sm"
               />
               {s.title}
+              {s.semester && s.semester < semester ? (
+                <span className="font-normal opacity-60">
+                  {s.semester} сем.
+                </span>
+              ) : null}
             </Button>
           ))}
         </div>
@@ -1205,6 +1223,10 @@ export function GradesBoard({ initial }: { initial: GradesResponse }) {
           course={course}
           myGroup={myGroup}
         />
+      ) : null}
+
+      {ctxMe ? (
+        <ConnectBot text="Бот пишет, когда баллы меняются, и напоминает о дедлайнах." />
       ) : null}
 
       <p className="text-xs text-muted-foreground">

@@ -19,10 +19,14 @@ export const metadata: Metadata = pageMetadata({
 export default async function GradesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ source?: string | string[] }>;
+  searchParams: Promise<{
+    source?: string | string[];
+    q?: string | string[];
+  }>;
 }) {
   const cookie = await cookieHeader();
-  const { source } = await searchParams;
+  const { source, q } = await searchParams;
+  const query = (Array.isArray(q) ? q[0] : q)?.slice(0, 100) ?? "";
   const raw = Array.isArray(source) ? source[0] : source;
   const data = await getGrades(
     cookie,
@@ -45,7 +49,12 @@ export default async function GradesPage({
           </Button>
         }
       />
-      <GradesBoard initial={data} />
+      {/* Ключ: из поиска приходят и с уже открытого рейтинга. */}
+      <GradesBoard
+        key={query ? `${raw}:${query}` : "board"}
+        initial={data}
+        initialQuery={query}
+      />
     </div>
   );
 }

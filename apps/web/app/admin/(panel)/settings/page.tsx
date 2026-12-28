@@ -39,6 +39,7 @@ const schema = z.object({
   firstWeekParity: z.enum(["odd", "even"]),
   timezone: z.string().min(1, "Выберите часовой пояс"),
   links: z.array(z.object({ title: z.string(), url: z.string() })),
+  semester: z.string().regex(/^(?:[1-9]|1[0-2])$/, "Число от 1 до 12"),
   newYear: z.boolean(),
 });
 
@@ -54,6 +55,7 @@ function toForm(s: Settings): FormValues {
     firstWeekParity: s.firstWeekParity,
     timezone: s.timezone,
     links: s.links ?? [],
+    semester: String(s.semester),
     newYear: s.newYear,
   };
 }
@@ -73,6 +75,7 @@ export default function SettingsPage() {
       firstWeekParity: "odd",
       timezone: "Europe/Moscow",
       links: [],
+      semester: "1",
       newYear: false,
     },
   });
@@ -94,6 +97,7 @@ export default function SettingsPage() {
     try {
       const saved = await adminApi.settings.update({
         ...values,
+        semester: Number(values.semester),
         updatedAt: data?.updatedAt ?? "",
       });
       setData(saved);
@@ -211,6 +215,21 @@ export default function SettingsPage() {
             description="Нужен для определения номера недели и её чётности (чётная/нечётная) в шапке сайта."
           >
             <FormGrid>
+              <FormField
+                label="Номер семестра"
+                htmlFor="semester"
+                description="На главной, в лабах и конспектах — предметы этого семестра, остальные в архиве. Меняя номер, поставьте и новые даты."
+                error={errors.semester?.message}
+                className="sm:col-span-2"
+              >
+                <Input
+                  id="semester"
+                  inputMode="numeric"
+                  className="sm:max-w-32"
+                  {...form.register("semester")}
+                  aria-invalid={!!errors.semester || undefined}
+                />
+              </FormField>
               <Controller
                 control={form.control}
                 name="semesterStart"

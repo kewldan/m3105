@@ -7,9 +7,10 @@ import { SubjectNotes } from "@/components/site/notes/subject-notes";
 import { SubjectRail } from "@/components/site/notes/subject-rail";
 import { PageHeader } from "@/components/site/page-header";
 import { SubjectIcon } from "@/components/site/subject-icon";
-import { getNotes, getSubjects } from "@/lib/api/public";
+import { getNotes, getSettings, getSubjects } from "@/lib/api/public";
 import { getViewerScope } from "@/lib/api/viewer";
 import { plural } from "@/lib/format";
+import { splitBySemester } from "@/lib/semester";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
@@ -26,15 +27,20 @@ export default async function NotesPage({
   searchParams: Promise<{ subject?: string }>;
 }) {
   const scope = await getViewerScope();
-  const [{ subject: subjectSlug }, subjects] = await Promise.all([
+  const [{ subject: subjectSlug }, subjects, site] = await Promise.all([
     searchParams,
     getSubjects(scope.forGroup),
+    getSettings(),
   ]);
   const active = subjectSlug
     ? subjects.find((s) => s.slug === subjectSlug)
     : undefined;
   if (subjectSlug && !active) notFound();
 
+  const { current, archive } = splitBySemester(
+    subjects,
+    site.settings.semester,
+  );
   const total = subjects.reduce((sum, s) => sum + s.notesCount, 0);
   const subjectsWithNotes = subjects.filter((s) => s.notesCount > 0).length;
 
@@ -56,7 +62,12 @@ export default async function NotesPage({
       />
 
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
-        <SubjectRail subjects={subjects} active={active?.slug} total={total} />
+        <SubjectRail
+          subjects={current}
+          archive={archive}
+          active={active?.slug}
+          total={total}
+        />
 
         <div className="min-w-0">
           {active ? (
@@ -88,7 +99,7 @@ export default async function NotesPage({
               )}
             </div>
           ) : (
-            <NotesOverview subjects={subjects} notes={notes} />
+            <NotesOverview subjects={current} archive={archive} notes={notes} />
           )}
         </div>
       </div>

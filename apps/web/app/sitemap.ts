@@ -50,6 +50,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...subjects.map((s) =>
       route(`/subjects/${s.slug}`, 0.7, "weekly", new Date(s.updatedAt)),
     ),
+    ...subjects
+      .filter((s) => s.quizzesCount > 0)
+      .map((s) => route(`/subjects/${s.slug}/quiz`, 0.5, "weekly")),
     ...labs.map((l) =>
       route(
         `/labs/${l.subjectSlug}/${l.slug}`,

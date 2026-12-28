@@ -14,6 +14,7 @@ import (
 
 const gradeSourceColsTpl = `g.id, g.subject_id, g.title, g.spreadsheet_id, g.tab_pattern, g.name_column, g.id_column,
 	g.group_column, g.total_column, g.max_total, {columns}, g.scheme, g.sync_hours, g.fast_until, g.enabled, g.members_only, g.pass_fail,
+	g.exam_max, g.exam_admission, s.semester,
 	g.parent_id, g.synced_at, g.sync_error,
 	g.rows_count, g.created_at, g.updated_at, s.slug AS subject_slug, s.name AS subject_name,
 	s.color AS subject_color, s.icon AS subject_icon,
@@ -100,11 +101,11 @@ func (s *Store) CheckGradeParent(ctx context.Context, id int64, in *models.Grade
 func (s *Store) CreateGradeSource(ctx context.Context, in *models.GradeSourceInput) (models.GradeSource, error) {
 	var id int64
 	err := s.db.QueryRow(ctx, `INSERT INTO grade_sources (subject_id, title, spreadsheet_id, tab_pattern, name_column,
-		id_column, group_column, total_column, max_total, columns, sync_hours, enabled, members_only, scheme, pass_fail, parent_id, fast_until)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`,
+		id_column, group_column, total_column, max_total, columns, sync_hours, enabled, members_only, scheme, pass_fail, parent_id, fast_until, exam_max, exam_admission)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING id`,
 		in.SubjectID, in.Title, in.SpreadsheetID, in.TabPattern, in.NameColumn, in.IDColumn, in.GroupColumn,
 		in.TotalColumn, in.MaxTotal, in.Columns, in.SyncHours, in.Enabled, in.MembersOnly, in.Scheme, in.PassFail,
-		in.ParentID, in.FastUntil).Scan(&id)
+		in.ParentID, in.FastUntil, in.ExamMax, in.ExamAdmission).Scan(&id)
 	if err != nil {
 		return models.GradeSource{}, wrap(err)
 	}
@@ -129,11 +130,12 @@ func (s *Store) UpdateGradeSource(ctx context.Context, id int64, in *models.Grad
 		if _, err := tx.Exec(ctx, `UPDATE grade_sources SET subject_id = $2, title = $3, spreadsheet_id = $4, tab_pattern = $5,
 			name_column = $6, id_column = $7, group_column = $8, total_column = $9, max_total = $10, columns = $11,
 			sync_hours = $12, enabled = $13, members_only = $14, scheme = $15, pass_fail = $16, parent_id = $17, fast_until = $18,
+			exam_max = $19, exam_admission = $20,
 			synced_at = NULL, updated_at = now()
 			WHERE id = $1`,
 			id, in.SubjectID, in.Title, in.SpreadsheetID, in.TabPattern, in.NameColumn, in.IDColumn, in.GroupColumn,
 			in.TotalColumn, in.MaxTotal, in.Columns, in.SyncHours, in.Enabled, in.MembersOnly, in.Scheme, in.PassFail,
-			in.ParentID, in.FastUntil); err != nil {
+			in.ParentID, in.FastUntil, in.ExamMax, in.ExamAdmission); err != nil {
 			return wrap(err)
 		}
 		if in.ParentID != nil {

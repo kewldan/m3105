@@ -6,6 +6,7 @@ import {
   FlaskConicalIcon,
   ListChecksIcon,
   SearchIcon,
+  UserRoundIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -35,6 +36,7 @@ const KIND: Record<
   quiz: { label: "Квизы", icon: ListChecksIcon },
   page: { label: "Страницы", icon: FileTextIcon },
   subject: { label: "Предметы", icon: BookOpenIcon },
+  person: { label: "Студенты", icon: UserRoundIcon },
 };
 
 const ORDER: SearchResult["kind"][] = [
@@ -43,6 +45,7 @@ const ORDER: SearchResult["kind"][] = [
   "quiz",
   "subject",
   "page",
+  "person",
 ];
 
 /**
@@ -165,7 +168,7 @@ export function SearchDialog({ className }: { className?: string }) {
         open={open}
         onOpenChange={setOpen}
         title="Поиск по сайту"
-        description="Конспекты, лабы, квизы и страницы"
+        description="Конспекты, лабы, квизы, страницы и студенты"
         className="sm:max-w-xl"
       >
         {/* Фильтрует сервер, cmdk пусть показывает всё, что пришло. */}
@@ -179,7 +182,7 @@ export function SearchDialog({ className }: { className?: string }) {
             {query.trim().length < 2 ? (
               <div className="px-3 py-8 text-center text-sm text-muted-foreground">
                 Введите пару букв — ищем по конспектам, лабам, квизам и
-                страницам.
+                страницам, а по фамилии — в рейтинге.
               </div>
             ) : loading && results.length === 0 ? (
               <div className="flex items-center justify-center gap-2 px-3 py-8 text-sm text-muted-foreground">

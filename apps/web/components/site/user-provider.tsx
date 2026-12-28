@@ -12,6 +12,8 @@ import type { MeResponse } from "@/lib/api/types";
 import { userApi } from "@/lib/api/user";
 
 type UserContextValue = {
+  /** Username of the site's Telegram bot; empty when there is none. */
+  bot: string;
   /** Signed-in student bundle or null. */
   me: MeResponse | null;
   /** Replace the bundle (after login/logout or profile changes). */
@@ -28,9 +30,11 @@ const UserContext = createContext<UserContextValue | null>(null);
 
 export function UserProvider({
   initial,
+  bot = "",
   children,
 }: {
   initial: MeResponse | null;
+  bot?: string;
   children: ReactNode;
 }) {
   const [me, setMeState] = useState<MeResponse | null>(initial);
@@ -85,8 +89,8 @@ export function UserProvider({
   );
 
   const value = useMemo<UserContextValue>(
-    () => ({ me, setMe, refresh, logout, isDone, setDone }),
-    [me, setMe, refresh, logout, isDone, setDone],
+    () => ({ bot, me, setMe, refresh, logout, isDone, setDone }),
+    [bot, me, setMe, refresh, logout, isDone, setDone],
   );
   return <UserContext.Provider value={value}>{children}</UserContext.Provider>;
 }

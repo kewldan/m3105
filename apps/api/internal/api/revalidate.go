@@ -18,7 +18,7 @@ func tagsForPath(path string) []string {
 	switch entity {
 	case "subjects":
 		// Название предмета видно в лабах, конспектах и квизах.
-		return []string{"subjects", "labs", "notes", "quizzes", "calendar", "home"}
+		return []string{"subjects", "labs", "notes", "quizzes", "calendar", "home", "grades"}
 	case "labs":
 		return []string{"labs", "calendar", "home"}
 	case "notes":
@@ -29,7 +29,8 @@ func tagsForPath(path string) []string {
 		// Страницы попадают в навигацию, а она приезжает вместе с настройками.
 		return []string{"pages", "settings"}
 	case "settings":
-		return []string{"settings", "home"}
+		// Смена текущего семестра перестраивает списки предметов и рейтинг.
+		return []string{"settings", "home", "subjects", "grades"}
 	case "events":
 		return []string{"calendar", "home"}
 	case "practice", "practice-rules":

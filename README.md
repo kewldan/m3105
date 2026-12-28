@@ -8,6 +8,7 @@
 - 🧪 **Лабораторные** — задание, требования, порядок сдачи, варианты, материалы, дедлайн и баллы. Есть нулевая лаба.
 - 📝 **Конспекты** — лекции в MDX с формулами, подсветкой кода и компонентами.
 - ❓ **Квизы** — самопроверка после лекции, конструктор и импорт JSON.
+- 🎓 **Сессия** — ближайшие экзамены с отсчётом на главной, тренажёр теормина, тест по всему предмету с повтором ошибок и расчёт, сколько нужно набрать на экзамене; бот напоминает накануне.
 - 🙋 **Аккаунты** — вход через Telegram или пасскей, отметки «сделано» и запись на сдачи.
 - 🗣️ **Комментарии** — к конспектам и лабам; пишут студенты, админ модерирует.
 - 📎 **Вложения** — фото и PDF в комментариях, картинки и файлы в конспектах и лабах. Фото уменьшаются перед загрузкой, EXIF с координатами вырезается на сервере, а на страницы картинки приходят превью нужной ширины в WebP через imgproxy.
@@ -269,6 +270,7 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
         text_array audience
+        timestamptz reminded_for "может быть пустым"
     }
     grade_changes {
         int8 id PK
@@ -321,6 +323,8 @@ erDiagram
         bool pass_fail
         int8 parent_id FK "может быть пустым"
         timestamptz fast_until "может быть пустым"
+        float8 exam_max
+        float8 exam_admission
     }
     lab_completions {
         int8 user_id PK
@@ -481,6 +485,8 @@ erDiagram
         text timezone
         jsonb links
         timestamptz updated_at
+        bool new_year
+        int2 semester
     }
     students {
         int8 id PK
@@ -508,6 +514,7 @@ erDiagram
         tsvector search_vector "может быть пустым"
         text_array audience
         bool theory_min
+        int2 semester
     }
     users {
         int8 id PK

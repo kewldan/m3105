@@ -3,6 +3,7 @@ import {
   ChevronRightIcon,
   ExternalLinkIcon,
   FlaskConicalIcon,
+  ShuffleIcon,
   UserRoundIcon,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -16,6 +17,7 @@ import { MdxContent } from "@/components/site/mdx-content";
 import { FadeIn } from "@/components/site/motion";
 import { Section } from "@/components/site/section";
 import { SubjectIcon } from "@/components/site/subject-icon";
+import { Button } from "@/components/ui/button";
 import { isNotFound } from "@/lib/api/client";
 import { getSettings, getSubject } from "@/lib/api/public";
 import type { SubjectResponse } from "@/lib/api/types";
@@ -75,7 +77,7 @@ export default async function SubjectPage({ params }: Params) {
     load(slug, scope.forGroup),
     getSettings(),
   ]);
-  const { subject, labs, notes } = data;
+  const { subject, labs, notes, quizzes } = data;
   const tz = site.settings.timezone;
   const c = subjectColor(subject.color);
   // Long courses get a preview here and the full, searchable list on /notes.
@@ -86,6 +88,7 @@ export default async function SubjectPage({ params }: Params) {
 
   const subjectUrl = absoluteUrl(`/subjects/${subject.slug}`);
   const teachers = subjectTeachers(subject);
+  const questions = quizzes.reduce((n, q) => n + q.questionsCount, 0);
 
   return (
     <div className="space-y-10">
@@ -275,6 +278,24 @@ export default async function SubjectPage({ params }: Params) {
             </ul>
           )}
         </Section>
+        {questions > 0 ? (
+          <Section
+            id="quiz"
+            title="Проверить себя"
+            description={`${questions} ${plural(questions, "вопрос", "вопроса", "вопросов")} из квизов под конспектами`}
+          >
+            <div className="space-y-4 rounded-xl border bg-card p-5">
+              <p className="text-sm text-muted-foreground text-pretty">
+                Тест по всему предмету: случайные вопросы из разных тем и
+                отдельно — те, на которых вы ошиблись.
+              </p>
+              <Button render={<Link href={`/subjects/${subject.slug}/quiz`} />}>
+                <ShuffleIcon data-icon="inline-start" />
+                Тест по предмету
+              </Button>
+            </div>
+          </Section>
+        ) : null}
       </div>
     </div>
   );

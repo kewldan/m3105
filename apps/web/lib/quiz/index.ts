@@ -157,3 +157,35 @@ export function pushHistory(slug: string, entry: HistoryEntry): HistoryEntry[] {
     return [];
   }
 }
+
+// ---- mistakes (browser only) ----
+
+const MISTAKES_KEY = "edu3105:quiz-mistakes";
+
+type Mistakes = Record<string, string[]>;
+
+/** Question ids answered wrong last time, by quiz slug. */
+export function readMistakes(): Mistakes {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(MISTAKES_KEY);
+    return raw ? (JSON.parse(raw) as Mistakes) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Remembers a wrong answer; a right one takes the question off the list. */
+export function recordAnswer(quiz: string, id: string, correct: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    const all = readMistakes();
+    const rest = (all[quiz] ?? []).filter((x) => x !== id);
+    const next = correct ? rest : [...rest, id];
+    if (next.length > 0) all[quiz] = next;
+    else delete all[quiz];
+    window.localStorage.setItem(MISTAKES_KEY, JSON.stringify(all));
+  } catch {
+    // Без localStorage ошибки просто не запоминаются.
+  }
+}

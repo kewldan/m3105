@@ -38,6 +38,8 @@ const schema = z.object({
   practiceTeacher: z.string().trim(),
   theoryMin: z.boolean(),
   position: z.string().regex(/^-?\d*$/, "Введите целое число"),
+  // Пусто — текущий семестр у нового предмета.
+  semester: z.string().regex(/^(?:[1-9]|1[0-2])?$/, "Число от 1 до 12"),
   description: z.string(),
   links: z.array(z.object({ title: z.string(), url: z.string() })),
 });
@@ -55,6 +57,7 @@ const EMPTY: FormValues = {
   practiceTeacher: "",
   theoryMin: false,
   position: "0",
+  semester: "",
   description: "",
   links: [],
 };
@@ -95,6 +98,7 @@ export function SubjectDialog({
             practiceTeacher: subject.practiceTeacher,
             theoryMin: subject.theoryMin,
             position: String(subject.position),
+            semester: String(subject.semester),
             description: subject.description,
             links: subject.links ?? [],
             audience: subject.audience ?? [],
@@ -115,6 +119,7 @@ export function SubjectDialog({
       practiceTeacher: values.practiceTeacher,
       theoryMin: values.theoryMin,
       position: Number(values.position || 0),
+      semester: values.semester ? Number(values.semester) : undefined,
       description: values.description,
       links: values.links.filter((l) => l.title || l.url),
     };
@@ -276,6 +281,20 @@ export function SubjectDialog({
             inputMode="numeric"
             {...form.register("position")}
             aria-invalid={!!errors.position || undefined}
+          />
+        </FormField>
+        <FormField
+          label="Семестр"
+          htmlFor="s-semester"
+          description="Пусто — текущий. Предметы прошлых семестров уходят в архив."
+          error={errors.semester?.message}
+        >
+          <Input
+            id="s-semester"
+            inputMode="numeric"
+            placeholder="текущий"
+            {...form.register("semester")}
+            aria-invalid={!!errors.semester || undefined}
           />
         </FormField>
         <FormField

@@ -12,7 +12,7 @@ func TestTagsForPath(t *testing.T) {
 	}{
 		{"/api/v1/admin/notes", []string{"notes", "home"}},
 		{"/api/v1/admin/notes/12", []string{"notes", "home"}},
-		{"/api/v1/admin/settings", []string{"settings", "home"}},
+		{"/api/v1/admin/settings", []string{"settings", "home", "subjects", "grades"}},
 		{"/api/v1/admin/pages/3", []string{"pages", "settings"}},
 		{"/api/v1/admin/quizzes/7", []string{"quizzes", "notes", "home"}},
 		{"/api/v1/admin/practice/5/signups/order", []string{"practice", "calendar", "home"}},

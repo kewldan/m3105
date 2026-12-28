@@ -57,6 +57,8 @@ export type Settings = {
   links: Link[];
   /** Новогоднее оформление сайта включено */
   newYear: boolean;
+  /** Текущий семестр обучения, 1–12; предметы остальных — архив */
+  semester: number;
   updatedAt: DateTime;
 };
 
@@ -104,6 +106,8 @@ export type Subject = SubjectRef & {
   description: string;
   links: Link[];
   position: number;
+  /** В каком семестре предмет, 1–12 */
+  semester: number;
   createdAt: DateTime;
   updatedAt: DateTime;
   audience: Audience;
@@ -269,8 +273,23 @@ export type CalendarItem = {
   canceled?: boolean;
 };
 
+/** Экзамен из календаря и конспект для подготовки к нему */
+export type ExamItem = CalendarItem & {
+  prep: PrepNote | null;
+};
+
+/** Конспект предмета «Подготовка к экзамену» */
+export type PrepNote = {
+  title: string;
+  /** Путь на сайте */
+  path: string;
+  /** В конспекте есть раздел «Теормин»: по адресу `path` + `/trainer` — тренажёр */
+  trainer: boolean;
+};
+
 export type SearchResult = {
-  kind: "lab" | "note" | "quiz" | "page" | "subject";
+  /** `person` — студент из открытого рейтинга, найден по началу фамилии или имени; ссылка ведёт на его строку */
+  kind: "lab" | "note" | "quiz" | "page" | "subject" | "person";
   title: string;
   subtitle: string;
   /** Путь на сайте */
@@ -297,7 +316,10 @@ export type HomeResponse = {
   overdueDeadlines: CalendarItem[];
   /** Контрольные, экзамены, консультации и сдачи */
   upcomingEvents: CalendarItem[];
+  /** Экзамены на 45 дней вперёд, включая идущий сейчас; пусто вне сессии */
+  exams: ExamItem[];
   recentNotes: Note[];
+  /** Предметы текущего семестра */
   subjects: SubjectWithCounts[];
 };
 
@@ -448,6 +470,19 @@ export type GradeSourceSummary = {
   passFail: boolean;
   /** Только у рейтинга курса (id = −1): столбцы — итоги по предметам (ключ — слаг предмета), итог — их сумма, строки — все студенты курса, `labs` пустые */
   combined?: boolean;
+  /** Семестр предмета; 0 — у рейтинга курса */
+  semester: number;
+  /** Что ещё даёт экзамен; `null` — экзамена нет или он не настроен */
+  exam: GradeExam | null;
+};
+
+export type GradeExam = {
+  /** Сколько баллов даёт экзамен */
+  max: number;
+  /** Сколько нужно набрать для допуска; 0 — допуска нет */
+  admission: number;
+  /** Ключ столбца с баллом за экзамен; пусто — отдельного столбца нет */
+  column: string;
 };
 
 export type GradeEntry = {

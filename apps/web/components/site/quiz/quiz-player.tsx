@@ -43,6 +43,8 @@ import {
   pushHistory,
   type QuizResult,
   readHistory,
+  readMistakes,
+  recordAnswer,
   score,
 } from "@/lib/quiz";
 import { cn } from "@/lib/utils";
@@ -68,6 +70,13 @@ export type QuizPlayerProps = {
     subjectSlug: string;
   };
   rendered: Record<string, RenderedQuestion>;
+  /**
+   * A test put together from several quizzes: where each question comes from.
+   * It starts right away and keeps no attempts history.
+   */
+  origin?: Record<string, { quiz: string; id: string }>;
+  /** Extra action next to the result, e.g. a link to another set. */
+  resultAction?: ReactNode;
 };
 
 type Phase = "intro" | "question" | "result";
@@ -108,9 +117,14 @@ function verdict(percent: number): { title: string; text: string } {
   };
 }
 
-export function QuizPlayer({ quiz, rendered }: QuizPlayerProps) {
+export function QuizPlayer({
+  quiz,
+  rendered,
+  origin,
+  resultAction,
+}: QuizPlayerProps) {
   const reduce = useReducedMotion();
-  const [phase, setPhase] = useState<Phase>("intro");
+  const [phase, setPhase] = useState<Phase>(origin ? "question" : "intro");
   const [order, setOrder] = useState<QuizQuestion[]>(quiz.questions);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
@@ -118,32 +132,49 @@ export function QuizPlayer({ quiz, rendered }: QuizPlayerProps) {
   const [direction, setDirection] = useState(1);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [result, setResult] = useState<QuizResult | null>(null);
+  /** Wrong last time, on this quiz: offered as a separate short run. */
+  const [mistakes, setMistakes] = useState<string[]>([]);
+  // Повтор ошибок — не попытка: процент по трём вопросам в истории ни к чему.
+  const [partial, setPartial] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (origin) return;
     setHistory(readHistory(quiz.slug));
-  }, [quiz.slug]);
+    setMistakes(readMistakes()[quiz.slug] ?? []);
+  }, [quiz.slug, origin]);
 
+  // Вопрос могли убрать из квиза после ошибки в нём.
+  const oldMistakes = mistakes.filter((id) =>
+    quiz.questions.some((q) => q.id === id),
+  );
   const total = order.length;
   const current = order[index];
   const answer = current ? (answers[current.id] ?? emptyAnswer(current)) : null;
   const answered = answer ? isAnswered(answer) : false;
   const correctNow = current && answer ? isCorrect(current, answer) : false;
 
-  const start = useCallback(() => {
-    setOrder(
-      prepare(quiz.questions, {
-        shuffleQuestions: quiz.shuffleQuestions,
-        shuffleOptions: quiz.shuffleOptions,
-      }),
-    );
-    setAnswers({});
-    setIndex(0);
-    setChecked(false);
-    setResult(null);
-    setDirection(1);
-    setPhase("question");
-  }, [quiz]);
+  const start = useCallback(
+    (only?: string[]) => {
+      const picked = only
+        ? quiz.questions.filter((q) => only.includes(q.id))
+        : quiz.questions;
+      setPartial(picked.length < quiz.questions.length);
+      setOrder(
+        prepare(picked, {
+          shuffleQuestions: quiz.shuffleQuestions,
+          shuffleOptions: quiz.shuffleOptions,
+        }),
+      );
+      setAnswers({});
+      setIndex(0);
+      setChecked(false);
+      setResult(null);
+      setDirection(1);
+      setPhase("question");
+    },
+    [quiz],
+  );
 
   const setAnswer = useCallback(
     (a: Answer) => {
@@ -172,24 +203,29 @@ export function QuizPlayer({ quiz, rendered }: QuizPlayerProps) {
   );
 
   const check = useCallback(() => {
-    if (!answered) return;
+    if (!answered || !current) return;
     setChecked(true);
-  }, [answered]);
+    // Сразу, а не в конце: брошенный на середине квиз тоже показал пробелы.
+    const from = origin?.[current.id] ?? { quiz: quiz.slug, id: current.id };
+    recordAnswer(from.quiz, from.id, correctNow);
+  }, [answered, current, correctNow, origin, quiz.slug]);
 
   const finish = useCallback(
     (finalAnswers: Record<string, Answer>) => {
       const r = score(order, finalAnswers);
       setResult(r);
-      const entry: HistoryEntry = {
-        at: new Date().toISOString(),
-        percent: r.percent,
-        correct: r.correct,
-        total: r.total,
-      };
-      setHistory(pushHistory(quiz.slug, entry));
+      if (!origin && !partial) {
+        const entry: HistoryEntry = {
+          at: new Date().toISOString(),
+          percent: r.percent,
+          correct: r.correct,
+          total: r.total,
+        };
+        setHistory(pushHistory(quiz.slug, entry));
+      }
       setPhase("result");
     },
-    [order, quiz.slug],
+    [order, quiz.slug, origin, partial],
   );
 
   const next = useCallback(() => {
@@ -289,10 +325,20 @@ export function QuizPlayer({ quiz, rendered }: QuizPlayerProps) {
                 </ul>
               </div>
               <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <Button size="lg" onClick={start} className="px-5">
+                <Button size="lg" onClick={() => start()} className="px-5">
                   <PlayIcon data-icon="inline-start" />
                   Начать
                 </Button>
+                {oldMistakes.length > 0 ? (
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    onClick={() => start(oldMistakes)}
+                  >
+                    <RotateCcwIcon data-icon="inline-start" />
+                    Повторить ошибки ({oldMistakes.length})
+                  </Button>
+                ) : null}
               </div>
             </div>
 
@@ -450,7 +496,13 @@ export function QuizPlayer({ quiz, rendered }: QuizPlayerProps) {
             transition={{ duration: 0.4, ease }}
             className="space-y-6"
           >
-            <ResultCard result={result} onRetry={start} noteHref="#content" />
+            <ResultCard
+              result={result}
+              onRetry={() => start()}
+              onMistakes={start}
+              noteHref={origin ? null : "#content"}
+              action={resultAction}
+            />
             <Review
               order={order}
               answers={answers}
@@ -635,13 +687,19 @@ function Feedback({
 function ResultCard({
   result,
   onRetry,
+  onMistakes,
   noteHref,
+  action,
 }: {
   result: QuizResult;
   onRetry: () => void;
+  /** Starts a run of the given questions only. */
+  onMistakes: (ids: string[]) => void;
+  action?: ReactNode;
   noteHref: string | null;
 }) {
   const v = verdict(result.percent);
+  const wrong = result.perQuestion.filter((q) => !q.correct).map((q) => q.id);
   return (
     <div className="flex flex-col items-center gap-6 rounded-2xl border bg-card p-6 text-center sm:flex-row sm:text-left sm:p-8">
       <ScoreRing percent={result.percent} />
@@ -662,8 +720,17 @@ function ResultCard({
           ) : null}
         </p>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <Button onClick={onRetry}>
-            <RotateCcwIcon data-icon="inline-start" />
+          {wrong.length > 0 ? (
+            <Button onClick={() => onMistakes(wrong)}>
+              <RotateCcwIcon data-icon="inline-start" />
+              Повторить ошибки ({wrong.length})
+            </Button>
+          ) : null}
+          {action}
+          <Button
+            variant={wrong.length > 0 || action ? "outline" : "default"}
+            onClick={onRetry}
+          >
             Пройти ещё раз
           </Button>
           {noteHref ? (

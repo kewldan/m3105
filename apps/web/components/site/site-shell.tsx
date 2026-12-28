@@ -19,6 +19,7 @@ const FALLBACK: SettingsResponse = {
     timezone: "Europe/Moscow",
     links: [],
     newYear: false,
+    semester: 1,
     updatedAt: "",
   },
   week: {
@@ -67,7 +68,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
     loadApiCommit(),
   ]);
   return (
-    <UserProvider initial={me}>
+    <UserProvider initial={me} bot={site.auth.telegramBot}>
       <a
         href="#content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-1.5 focus:text-primary-foreground"

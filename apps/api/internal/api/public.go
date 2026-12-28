@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -58,8 +59,59 @@ type homeResponse struct {
 	UpcomingDeadlines []models.CalendarItem     `json:"upcomingDeadlines"`
 	OverdueDeadlines  []models.CalendarItem     `json:"overdueDeadlines"`
 	UpcomingEvents    []models.CalendarItem     `json:"upcomingEvents"`
+	Exams             []examItem                `json:"exams"`
 	RecentNotes       []models.Note             `json:"recentNotes"`
 	Subjects          []store.SubjectWithCounts `json:"subjects"`
+}
+
+// examItem is an exam with the subject's preparation note, if there is one.
+type examItem struct {
+	models.CalendarItem
+	Prep *store.PrepNote `json:"prep"`
+}
+
+const (
+	// examsAhead is how far ahead the home page looks for exams.
+	examsAhead = 45 * 24 * time.Hour
+	// examLength is how long an exam without an end time stays on the page.
+	examLength = 3 * time.Hour
+)
+
+// upcomingExams lists exams that are not over yet.
+func (h *Handler) upcomingExams(ctx context.Context, now time.Time, viewer string) ([]examItem, error) {
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	to := now.Add(examsAhead)
+	events, err := h.store.ListEvents(ctx, &today, &to, "", viewer)
+	if err != nil {
+		return nil, err
+	}
+	out := []examItem{}
+	var prep map[int64]store.PrepNote
+	for _, e := range events {
+		if e.Kind != "exam" {
+			continue
+		}
+		end := e.StartsAt.Add(examLength)
+		if e.EndsAt != nil {
+			end = *e.EndsAt
+		}
+		if !e.AllDay && end.Before(now) {
+			continue
+		}
+		if prep == nil {
+			if prep, err = h.store.ListPrepNotes(ctx, viewer); err != nil {
+				return nil, err
+			}
+		}
+		item := examItem{CalendarItem: eventToItem(e)}
+		if e.SubjectID != nil {
+			if n, ok := prep[*e.SubjectID]; ok {
+				item.Prep = &n
+			}
+		}
+		out = append(out, item)
+	}
+	return out, nil
 }
 
 func (h *Handler) getHome(w http.ResponseWriter, r *http.Request) {
@@ -91,6 +143,11 @@ func (h *Handler) getHome(w http.ResponseWriter, r *http.Request) {
 	if len(events) > 6 {
 		events = events[:6]
 	}
+	exams, err := h.upcomingExams(ctx, sc.Now, viewer)
+	if err != nil {
+		httpx.Fail(w, err)
+		return
+	}
 	week := sc.week(sc.Now)
 	notes, err := h.store.ListNotes(ctx, store.NoteFilter{PublishedOnly: true, Limit: 5, For: viewer})
 	if err != nil {
@@ -102,6 +159,8 @@ func (h *Handler) getHome(w http.ResponseWriter, r *http.Request) {
 		httpx.Fail(w, err)
 		return
 	}
+	// На главной — только текущий семестр, прошлые — на странице предметов.
+	subjects = slices.DeleteFunc(subjects, func(s store.SubjectWithCounts) bool { return s.Semester != sc.Settings.Semester })
 	httpx.JSON(w, http.StatusOK, homeResponse{
 		Settings:          sc.Settings,
 		Week:              week,
@@ -109,6 +168,7 @@ func (h *Handler) getHome(w http.ResponseWriter, r *http.Request) {
 		UpcomingDeadlines: upcoming,
 		OverdueDeadlines:  overdue,
 		UpcomingEvents:    events,
+		Exams:             exams,
 		RecentNotes:       notes,
 		Subjects:          subjects,
 	})

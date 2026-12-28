@@ -9,6 +9,7 @@ import Link from "next/link";
 import { ScopeSwitch } from "@/components/site/audience/scope-switch";
 import { DeadlineList } from "@/components/site/deadline-list";
 import { EmptyState } from "@/components/site/empty-state";
+import { Exams } from "@/components/site/home/exams";
 import { Hero } from "@/components/site/home/hero";
 import { MySignups } from "@/components/site/home/my-signups";
 import { FadeIn, Stagger, StaggerItem } from "@/components/site/motion";
@@ -55,6 +56,9 @@ export default async function HomePage() {
     getPages().catch(() => []),
   ]);
   const tz = home.settings.timezone;
+  // Экзамены показаны своим блоком: второй раз в «Событиях» они не нужны.
+  const examIds = new Set(home.exams.map((e) => e.id));
+  const events = home.upcomingEvents.filter((e) => !examIds.has(e.id));
 
   return (
     <div className="space-y-10 sm:space-y-12">
@@ -68,6 +72,12 @@ export default async function HomePage() {
         />
         <ScopeSwitch group={scope.group} all={scope.all} />
       </div>
+
+      {home.exams.length > 0 ? (
+        <FadeIn delay={0.05}>
+          <Exams exams={home.exams} now={home.now} tz={tz} />
+        </FadeIn>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-6">
         <div className="space-y-8 lg:col-span-2">
@@ -88,14 +98,18 @@ export default async function HomePage() {
             </Section>
           </FadeIn>
 
-          {home.upcomingEvents.length > 0 ? (
+          {events.length > 0 ? (
             <FadeIn delay={0.13}>
               <Section
                 title="События"
-                description="Контрольные, экзамены, консультации и сдачи"
+                description={
+                  home.exams.length > 0
+                    ? "Контрольные, консультации и сдачи"
+                    : "Контрольные, экзамены, консультации и сдачи"
+                }
               >
                 <DeadlineList
-                  items={home.upcomingEvents}
+                  items={events}
                   now={home.now}
                   tz={tz}
                   emptyTitle="Событий нет"

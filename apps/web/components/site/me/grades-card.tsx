@@ -3,6 +3,7 @@
 import { TrophyIcon } from "lucide-react";
 import Link from "next/link";
 
+import { ExamForecast } from "@/components/site/grades/exam-forecast";
 import { PendingTheory } from "@/components/site/grades/lab-stats";
 import { LabStrip } from "@/components/site/grades/lab-strip";
 import { LetterChip } from "@/components/site/grades/letter-chip";
@@ -91,6 +92,7 @@ function GradeRow({ g }: { g: MyGrade }) {
           bars={g.bars}
           color={g.source.subjectColor}
         />
+        <ExamForecast total={g.total} parts={g.parts} source={g.source} />
         <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
           <span>Менялись {fmtRelative(g.changedAt)}</span>
           {g.bars ? (

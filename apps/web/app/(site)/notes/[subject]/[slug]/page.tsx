@@ -1,6 +1,7 @@
 import {
   CalendarIcon,
   ChevronRightIcon,
+  DumbbellIcon,
   PenLineIcon,
   SparklesIcon,
 } from "lucide-react";
@@ -24,15 +25,17 @@ import { NoteQuizzes } from "@/components/site/quiz/note-quizzes";
 import { CommentsSection } from "@/components/site/social/comments-section";
 import { SubjectBadge } from "@/components/site/subject-badge";
 import { Toc } from "@/components/site/toc";
+import { Button } from "@/components/ui/button";
 import { isNotFound } from "@/lib/api/client";
 import { cookieHeader } from "@/lib/api/cookies";
 import { getComments, getNote, getNotes } from "@/lib/api/public";
 import type { NoteResponse } from "@/lib/api/types";
 import { getViewerScope } from "@/lib/api/viewer";
-import { fmtDateOnly } from "@/lib/format";
+import { fmtDateOnly, plural } from "@/lib/format";
 import { renderMdx } from "@/lib/mdx/render";
 import { noteKind } from "@/lib/notes";
 import { absoluteUrl, metaText, pageMetadata, SITE_NAME } from "@/lib/seo";
+import { parseTeormin } from "@/lib/teormin";
 
 type Params = Promise<{ subject: string; slug: string }>;
 
@@ -94,6 +97,7 @@ export default async function NotePage({ params }: { params: Params }) {
   };
   const hasOutline = siblings.length > 1;
   const kind = noteKind(note.title);
+  const questions = parseTeormin(note.content).length;
 
   const noteUrl = absoluteUrl(`/notes/${note.subjectSlug}/${note.slug}`);
 
@@ -195,6 +199,30 @@ export default async function NotePage({ params }: { params: Params }) {
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_16rem] lg:gap-10">
           <div className="min-w-0 space-y-8">
+            {questions > 0 ? (
+              <div className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 sm:flex-row sm:items-center print:hidden">
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-medium">Тренажёр теормина</div>
+                  <p className="text-sm text-muted-foreground">
+                    {questions}{" "}
+                    {plural(questions, "вопрос", "вопроса", "вопросов")} из
+                    этого конспекта: билет на время или карточки.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  className="shrink-0 self-start sm:self-center"
+                  render={
+                    <Link
+                      href={`/notes/${note.subjectSlug}/${note.slug}/trainer`}
+                    />
+                  }
+                >
+                  <DumbbellIcon data-icon="inline-start" />
+                  Проверить себя
+                </Button>
+              </div>
+            ) : null}
             {hasOutline ? (
               <CourseOutline
                 notes={siblings}

@@ -1,3 +1,5 @@
+import { parseTeormin } from "../teormin";
+
 import { compileCached } from "./compile";
 
 /**
@@ -55,7 +57,9 @@ async function loaders(): Promise<Loader[]> {
       const note = await get<Item>(
         `/notes/${seg(n.subjectSlug)}/${seg(n.slug)}`,
       );
-      return [note.content];
+      // Ответы тренажёра теормина компилируются по одному.
+      const cards = parseTeormin(String(note.content ?? ""));
+      return [note.content, ...cards.map((c) => c.body)];
     }),
     ...byUpdated(labs).map((l) => async () => {
       const lab = await get<Item>(`/labs/${seg(l.subjectSlug)}/${seg(l.slug)}`);

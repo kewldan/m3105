@@ -6,15 +6,15 @@ import {
   type RenderedQuestion,
 } from "@/components/site/quiz/quiz-player";
 import { getQuiz } from "@/lib/api/public";
-import type { Quiz, QuizSummary } from "@/lib/api/types";
+import type { Quiz, QuizQuestion, QuizSummary } from "@/lib/api/types";
 import { plural } from "@/lib/format";
 import { renderMdx } from "@/lib/mdx/render";
 
-async function renderQuestions(
-  quiz: Quiz,
+export async function renderQuestions(
+  questions: QuizQuestion[],
 ): Promise<Record<string, RenderedQuestion>> {
   const entries = await Promise.all(
-    quiz.questions.map(async (q): Promise<[string, RenderedQuestion]> => {
+    questions.map(async (q): Promise<[string, RenderedQuestion]> => {
       const prompt = await renderMdx(q.prompt);
       const explanation = q.explanation ? await renderMdx(q.explanation) : null;
       return [
@@ -49,7 +49,9 @@ export async function NoteQuizzes({ quizzes }: { quizzes: QuizSummary[] }) {
     )
   ).filter((q): q is Quiz => q !== null);
   if (full.length === 0) return null;
-  const rendered = await Promise.all(full.map(renderQuestions));
+  const rendered = await Promise.all(
+    full.map((q) => renderQuestions(q.questions)),
+  );
   const total = full.reduce((n, q) => n + q.questions.length, 0);
 
   return (

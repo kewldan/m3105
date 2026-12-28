@@ -65,6 +65,10 @@ type GradeSource struct {
 	MembersOnly bool `db:"members_only" json:"membersOnly"`
 	// PassFail: the subject ends in a pass, not a letter grade.
 	PassFail bool `db:"pass_fail" json:"passFail"`
+	// ExamMax is the most the exam gives; 0 — no exam ahead, no forecast.
+	ExamMax float64 `db:"exam_max" json:"examMax"`
+	// ExamAdmission is the total needed to be let in to the exam; 0 — none.
+	ExamAdmission float64 `db:"exam_admission" json:"examAdmission"`
 	// ParentID: the source this one is part of. Its sheet is read with its
 	// own headers when the parent syncs, the rows and the columns it adds go
 	// to the parent, and the site shows only the parent.
@@ -79,6 +83,8 @@ type GradeSource struct {
 	SubjectName  string `db:"subject_name" json:"subjectName"`
 	SubjectColor string `db:"subject_color" json:"subjectColor"`
 	SubjectIcon  string `db:"subject_icon" json:"subjectIcon"`
+	// Semester is the subject's.
+	Semester int `db:"semester" json:"semester"`
 	// LinkedCount is how many rows belong to site accounts (admin only).
 	LinkedCount int `db:"linked_count" json:"linkedCount"`
 }
@@ -111,6 +117,9 @@ type GradeSourceInput struct {
 	Enabled     bool       `json:"enabled"`
 	MembersOnly bool       `json:"membersOnly"`
 	PassFail    bool       `json:"passFail"`
+	// ExamMax and ExamAdmission, see GradeSource.
+	ExamMax       float64 `json:"examMax"`
+	ExamAdmission float64 `json:"examAdmission"`
 	// ParentID makes the source a part of another one of the same subject.
 	ParentID *int64 `json:"parentId"`
 
@@ -160,6 +169,12 @@ func (in *GradeSourceInput) Validate() error {
 	}
 	if in.MaxTotal <= 0 {
 		in.MaxTotal = 100
+	}
+	if in.ExamMax < 0 || in.ExamMax > in.MaxTotal {
+		ve.Add("examMax", "От 0 до максимума итога")
+	}
+	if in.ExamAdmission < 0 || in.ExamAdmission > in.MaxTotal {
+		ve.Add("examAdmission", "От 0 до максимума итога")
 	}
 	if in.SyncHours < 1 || in.SyncHours > 168 {
 		ve.Add("syncHours", "От 1 до 168 часов")
@@ -274,6 +289,36 @@ type GradeSourceSummary struct {
 	// Combined is set on the course rating: the sum of totals over every
 	// subject, a column per subject.
 	Combined bool `json:"combined,omitempty"`
+	// Semester is the subject's; 0 on the course rating.
+	Semester int `json:"semester"`
+	// Exam is what the exam gives; nil without one.
+	Exam *GradeExam `json:"exam"`
+}
+
+// GradeExam tells what a student can still get at the exam.
+type GradeExam struct {
+	Max float64 `json:"max"`
+	// Admission is the total needed to be let in; 0 — none.
+	Admission float64 `json:"admission"`
+	// Column is the key of the exam's own column, "" when the sheet has none:
+	// a score in it means the exam is over for the student.
+	Column string `json:"column"`
+}
+
+// ExamColumn is the key of the column with the exam score.
+const ExamColumn = "exam"
+
+func (s GradeSource) exam() *GradeExam {
+	if s.ExamMax <= 0 {
+		return nil
+	}
+	e := &GradeExam{Max: s.ExamMax, Admission: s.ExamAdmission}
+	for _, c := range s.Columns {
+		if c.Key == ExamColumn {
+			e.Column = c.Key
+		}
+	}
+	return e
 }
 
 // Summary strips admin-only settings.
@@ -286,7 +331,7 @@ func (s GradeSource) Summary() GradeSourceSummary {
 		ID: s.ID, Title: s.Label(), SubjectSlug: s.SubjectSlug, SubjectName: s.SubjectName,
 		SubjectColor: s.SubjectColor, SubjectIcon: s.SubjectIcon, MaxTotal: s.MaxTotal,
 		Columns: cols, SyncedAt: s.SyncedAt, MembersOnly: s.MembersOnly,
-		PassFail: s.PassFail,
+		PassFail: s.PassFail, Semester: s.Semester, Exam: s.exam(),
 	}
 }
 

@@ -361,6 +361,25 @@ func TestBarsRating(t *testing.T) {
 			t.Errorf("%s: %v", c.name, r)
 		}
 	}
+	// В БАРС оценены все работы: итог таблицы больше суммы её столбцов (так
+	// нормируют АиСД), но прибавлять уже нечего.
+	setColumns("")
+	sheet("65", "50", "", "")
+	if r := find(source); r["total"] != 49.0 {
+		t.Errorf("журнал БАРС ещё не заполнен: %v", r)
+	}
+	var allColumns string
+	if err := testPool.QueryRow(ctx, `UPDATE bars_grades g SET columns = (SELECT jsonb_agg(c) FROM jsonb_array_elements(g.columns) c
+			WHERE g.parts->>(c->>'key') IS NOT NULL)
+		FROM bars_grades old WHERE old.user_id = g.user_id AND old.plan_id = g.plan_id AND g.total = 34 RETURNING old.columns::text`).Scan(&allColumns); err != nil {
+		t.Fatal(err)
+	}
+	if r := find(source); r["total"] != 34.0 || fmt.Sprint(r["bars"]) != "map[kr1:60 total:100]" {
+		t.Errorf("журнал БАРС заполнен: %v", r)
+	}
+	if _, err := testPool.Exec(ctx, `UPDATE bars_grades SET columns = $1::text::jsonb WHERE total = 34`, allColumns); err != nil {
+		t.Fatal(err)
+	}
 	// Названия работы в плане студента нет (другой поток): складывать опасно, берётся больший итог.
 	setColumns("Лабораторные")
 	for total, want := range map[string]float64{"20": 34, "65": 65} {

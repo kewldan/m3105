@@ -294,6 +294,10 @@ func (s *Store) ListGradeSourceIDsByISU(ctx context.Context, isu string) (map[in
 // BARS does not have (another stream, a renamed work), cannot be taken apart:
 // adding would count a work twice, so the larger total counts. Every subject is out of 100 in both systems.
 //
+// A sheet's total may be more than the sum of its works (АиСД scales labs and
+// tests up), and that surplus is not a work BARS lacks. So once BARS has
+// graded every work of the subject, nothing is left to add: its total stands.
+//
 // bars holds what BARS scored: "total" and the sheet's columns that are one
 // BARS work each, with the maximums of BARS; NULL — all from the sheet. A
 // student without a row in the sheet gets one, except in a sheet of one group:
@@ -324,6 +328,8 @@ const ratedRows = `(WITH b AS (
 			EXISTS (SELECT 1 FROM cols WHERE cols.source_id = b.source_id)
 				AND NOT EXISTS (SELECT 1 FROM cols WHERE cols.source_id = b.source_id
 					AND NOT b.columns @> jsonb_build_array(jsonb_build_object('label', cols.work))) AS mapped,
+			jsonb_array_length(b.columns) > 0 AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(b.columns) bc
+				WHERE b.parts->>(bc->>'key') IS NULL) AS complete,
 			ARRAY(SELECT DISTINCT w.key FROM works w WHERE w.source_id = b.source_id AND w.isu = b.isu) AS keys,
 			COALESCE((SELECT jsonb_object_agg(w.key, w.score) FROM works w
 				WHERE w.source_id = b.source_id AND w.isu = b.isu AND w.single), '{}') AS parts,
@@ -333,7 +339,8 @@ const ratedRows = `(WITH b AS (
 		FROM b
 	)
 	SELECT r.source_id, r.row_key, r.isu, r.full_name, r.group_name,
-		CASE WHEN m.mapped THEN round((m.total + GREATEST(r.total - COALESCE((SELECT sum((r.parts->>k)::float8)
+		CASE WHEN m.mapped AND m.complete THEN m.total
+			WHEN m.mapped THEN round((m.total + GREATEST(r.total - COALESCE((SELECT sum((r.parts->>k)::float8)
 				FROM unnest(m.keys) k), 0), 0))::numeric, 2)::float8
 			ELSE GREATEST(r.total, m.total) END AS total,
 		CASE WHEN m.mapped THEN r.parts || m.parts ELSE r.parts END AS parts, r.details,

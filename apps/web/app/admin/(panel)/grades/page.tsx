@@ -136,7 +136,7 @@ export default function GradesPage() {
                 ·{" "}
                 {r.fastUntil && new Date(r.fastUntil) > new Date()
                   ? `каждые 3 мин до ${fmtDateTime(r.fastUntil)}`
-                  : `каждые ${r.syncHours} ч`}
+                  : `каждые ${r.syncMinutes % 60 === 0 ? `${r.syncMinutes / 60} ч` : `${r.syncMinutes} мин`}`}
               </span>
             </span>
           ) : (

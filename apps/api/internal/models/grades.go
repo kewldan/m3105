@@ -57,7 +57,7 @@ type GradeSource struct {
 	MaxTotal      float64       `db:"max_total" json:"maxTotal"`
 	Columns       []GradeColumn `db:"columns" json:"columns"`
 	Scheme        GradeScheme   `db:"scheme" json:"scheme"`
-	SyncHours     int           `db:"sync_hours" json:"syncHours"`
+	SyncMinutes   int           `db:"sync_minutes" json:"syncMinutes"`
 	// FastUntil: until then the sheet syncs every few minutes instead.
 	FastUntil *time.Time `db:"fast_until" json:"fastUntil"`
 	Enabled   bool       `db:"enabled" json:"enabled"`
@@ -111,7 +111,7 @@ type GradeSourceInput struct {
 	MaxTotal    float64       `json:"maxTotal"`
 	Columns     []GradeColumn `json:"columns"`
 	Scheme      GradeScheme   `json:"scheme"`
-	SyncHours   int           `json:"syncHours"`
+	SyncMinutes int           `json:"syncMinutes"`
 	// FastUntil: until then the sheet syncs every few minutes; null — never.
 	FastUntil   *time.Time `json:"fastUntil"`
 	Enabled     bool       `json:"enabled"`
@@ -176,8 +176,8 @@ func (in *GradeSourceInput) Validate() error {
 	if in.ExamAdmission < 0 || in.ExamAdmission > in.MaxTotal {
 		ve.Add("examAdmission", "От 0 до максимума итога")
 	}
-	if in.SyncHours < 1 || in.SyncHours > 168 {
-		ve.Add("syncHours", "От 1 до 168 часов")
+	if in.SyncMinutes < 5 || in.SyncMinutes > 7*24*60 {
+		ve.Add("syncMinutes", "От 5 минут до недели (10080)")
 	}
 	if in.Columns == nil {
 		in.Columns = []GradeColumn{}

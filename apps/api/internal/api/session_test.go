@@ -107,7 +107,7 @@ func TestExamForecastAndPeopleSearch(t *testing.T) {
 	subj := c.do("POST", "/api/v1/admin/subjects", map[string]any{"name": "Предмет с экзаменом", "color": "teal"}, 201)
 	subjectID := int64(subj["id"].(float64))
 	t.Cleanup(func() { c.do("DELETE", fmt.Sprintf("/api/v1/admin/subjects/%d", subjectID), nil, 200) })
-	in := map[string]any{"subjectId": subjectID, "spreadsheet": "1RPnkkIYz1yWKvegiurVcmc-UIvRXBZZ7OqjRtw_gI9E", "syncHours": 3, "enabled": true,
+	in := map[string]any{"subjectId": subjectID, "spreadsheet": "1RPnkkIYz1yWKvegiurVcmc-UIvRXBZZ7OqjRtw_gI9E", "syncMinutes": 180, "enabled": true,
 		"tabPattern": "^M3105$", "nameColumn": "ФИО", "idColumn": "ИСУ", "totalColumn": "Итог", "maxTotal": 100, "examMax": 120, "examAdmission": 48,
 		"columns": []map[string]any{{"key": "kr", "header": "КР", "max": 60}, {"key": "exam", "header": "Экзамен", "max": 40}}}
 	c.do("POST", "/api/v1/admin/grade-sources", in, 422)

@@ -273,7 +273,7 @@ func TestBarsRating(t *testing.T) {
 		t.Cleanup(func() { admin.do("DELETE", fmt.Sprintf("/api/v1/admin/subjects/%d", id), nil, 200) })
 		src := admin.do("POST", "/api/v1/admin/grade-sources", map[string]any{"subjectId": id, "membersOnly": membersOnly,
 			"spreadsheet": "https://docs.google.com/spreadsheets/d/1RPnkkIYz1yWKvegiurVcmc-UIvRXBZZ7OqjRtw_gI9E/edit",
-			"syncHours":   3, "enabled": true, "nameColumn": "ФИО", "idColumn": "ИСУ", "totalColumn": "Итог"}, 201)
+			"syncMinutes": 180, "enabled": true, "nameColumn": "ФИО", "idColumn": "ИСУ", "totalColumn": "Итог"}, 201)
 		return int64(src["id"].(float64))
 	}
 	source := addSource("Матан", false)

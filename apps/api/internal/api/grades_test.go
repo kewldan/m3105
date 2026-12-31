@@ -70,7 +70,7 @@ func TestGrades(t *testing.T) {
 		{"key": "lab2", "label": "Лаба 2", "header": "2", "max": 12},
 		{"key": "exam", "label": "Экзамен", "header": "Экзамен", "max": 40},
 	}
-	src := map[string]any{"subjectId": subjectID, "spreadsheet": "не ссылка", "syncHours": 3, "enabled": true,
+	src := map[string]any{"subjectId": subjectID, "spreadsheet": "не ссылка", "syncMinutes": 180, "enabled": true,
 		"nameColumn": "ФИО", "idColumn": "ИСУ", "totalColumn": "Итог", "columns": cols,
 		"scheme": map[string]any{"theory": "12", "plus": "+", "minus": "-", "late": "D", "bonusPercent": 4, "lateFactors": []float64{1, 0.85}}}
 	admin.do("POST", "/api/v1/admin/grade-sources", src, 422)
@@ -198,7 +198,7 @@ func TestGrades(t *testing.T) {
 
 	// Таблица одной группы (как английский) видна только тем, кто в ней есть.
 	only := map[string]any{"subjectId": subjectID, "title": "Английский", "spreadsheet": src["spreadsheet"], "tabPattern": "^M3104$",
-		"syncHours": 3, "enabled": true, "membersOnly": true, "nameColumn": "ФИО", "idColumn": "ИСУ", "totalColumn": "", "columns": cols}
+		"syncMinutes": 180, "enabled": true, "membersOnly": true, "nameColumn": "ФИО", "idColumn": "ИСУ", "totalColumn": "", "columns": cols}
 	onlyID := int64(admin.do("POST", "/api/v1/admin/grade-sources", only, 201)["id"].(float64))
 	if res := admin.do("POST", fmt.Sprintf("/api/v1/admin/grade-sources/%d/sync", onlyID), nil, 200); res["rows"] != float64(1) {
 		t.Fatalf("members-only sync: %v", res)
@@ -287,7 +287,7 @@ func TestCourseRating(t *testing.T) {
 		subjectID := int64(subj["id"].(float64))
 		t.Cleanup(func() { admin.do("DELETE", fmt.Sprintf("/api/v1/admin/subjects/%d", subjectID), nil, 200) })
 		src := admin.do("POST", "/api/v1/admin/grade-sources", map[string]any{"subjectId": subjectID, "spreadsheet": sheet,
-			"syncHours": 3, "enabled": true, "nameColumn": "ФИО", "idColumn": "ИСУ", "totalColumn": "Итог"}, 201)
+			"syncMinutes": 180, "enabled": true, "nameColumn": "ФИО", "idColumn": "ИСУ", "totalColumn": "Итог"}, 201)
 		admin.do("POST", fmt.Sprintf("/api/v1/admin/grade-sources/%d/sync", int64(src["id"].(float64))), nil, 200)
 	}
 	admin.do("POST", "/api/v1/admin/students/import", map[string]string{"text": "200001\tСводный Семён Петрович\tM3105\t1\n" +
@@ -337,9 +337,9 @@ func TestGradeSourceParts(t *testing.T) {
 		t.Cleanup(func() { admin.do("DELETE", fmt.Sprintf("/api/v1/admin/subjects/%d", id), nil, 200) })
 	}
 	parent := admin.do("POST", "/api/v1/admin/grade-sources", map[string]any{"subjectId": subjects[0], "spreadsheet": sheet,
-		"tabPattern": "^M3105$", "syncHours": 3, "enabled": true, "nameColumn": "ФИО", "idColumn": "ИСУ", "totalColumn": "Итог"}, 201)
+		"tabPattern": "^M3105$", "syncMinutes": 180, "enabled": true, "nameColumn": "ФИО", "idColumn": "ИСУ", "totalColumn": "Итог"}, 201)
 	parentID := int64(parent["id"].(float64))
-	part := map[string]any{"subjectId": subjects[1], "spreadsheet": sheet, "tabPattern": "^M3104$", "syncHours": 3,
+	part := map[string]any{"subjectId": subjects[1], "spreadsheet": sheet, "tabPattern": "^M3104$", "syncMinutes": 180,
 		"enabled": true, "nameColumn": "ФИО", "idColumn": "ИСУ ID", "totalColumn": "Итого", "parentId": parentID,
 		"columns": []map[string]any{{"key": "bonus", "label": "Бонус", "header": "Бонус", "max": 5}}}
 	if res := admin.do("POST", "/api/v1/admin/grade-sources", part, 422); res["fields"].(map[string]any)["parentId"] == nil {

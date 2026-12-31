@@ -32,7 +32,7 @@ func TestGradeChangesStats(t *testing.T) {
 		{"key": "lab1", "label": "Лаба 1", "header": "1", "max": 12},
 		{"key": "lab2", "label": "Лаба 2", "header": "2", "max": 12},
 	}
-	src := admin.do("POST", "/api/v1/admin/grade-sources", map[string]any{"subjectId": subjectID, "syncHours": 3, "enabled": true,
+	src := admin.do("POST", "/api/v1/admin/grade-sources", map[string]any{"subjectId": subjectID, "syncMinutes": 180, "enabled": true,
 		"spreadsheet": "https://docs.google.com/spreadsheets/d/1RPnkkIYz1yWKvegiurVcmc-UIvRXBZZ7OqjRtw_gI9E/edit",
 		"nameColumn":  "ФИО", "idColumn": "ИСУ", "totalColumn": "Итог", "columns": cols,
 		"scheme": map[string]any{"theory": "12", "plus": "+", "minus": "-", "late": "D", "lateFactors": []float64{1}}}, 201)
@@ -58,7 +58,12 @@ func TestGradeChangesStats(t *testing.T) {
 	if _, err := testPool.Exec(ctx, `UPDATE practice_sessions SET canceled_at = now() WHERE subject_id = $1`, subjectID); err != nil {
 		t.Fatal(err)
 	}
-	soon := time.Now().Add(grades.FastSyncEvery + time.Second)
+	// Время фиксированное: очередь обычной сверки (раз в 3 часа) не должна прийтись на эти минуты.
+	synced := time.Unix(180*60*150_000+60, 0)
+	if _, err := testPool.Exec(ctx, `UPDATE grade_sources SET synced_at = $2 WHERE subject_id = $1`, subjectID, synced); err != nil {
+		t.Fatal(err)
+	}
+	soon := synced.Add(grades.FastSyncEvery + time.Second)
 	for until, want := range map[time.Time]int{soon.Add(time.Hour): 1, soon.Add(-time.Second): 0} {
 		if _, err := testPool.Exec(ctx, `UPDATE grade_sources SET fast_until = $2 WHERE subject_id = $1`, subjectID, until); err != nil {
 			t.Fatal(err)
@@ -66,6 +71,41 @@ func TestGradeChangesStats(t *testing.T) {
 		if due, err := st.ListDueGradeSources(ctx, soon, grades.LiveSyncEvery, grades.FastSyncEvery); err != nil || len(due) != want {
 			t.Fatalf("fast sync until %v: %v %v", until, due, err)
 		}
+	}
+	// Таблицы с одним интервалом сверяются по очереди, а не все сразу.
+	if _, err := testPool.Exec(ctx, `UPDATE grade_sources SET sync_minutes = 15, fast_until = NULL WHERE subject_id = $1`, subjectID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := testPool.Exec(ctx, `INSERT INTO grade_sources (subject_id, title, spreadsheet_id, sync_minutes)
+		SELECT $1, 'Очередь ' || n, 'x', 15 FROM generate_series(1, 2) n`, subjectID); err != nil {
+		t.Fatal(err)
+	}
+	start0 := time.Unix(15*60*2_000_000, 0)
+	if _, err := testPool.Exec(ctx, `UPDATE grade_sources SET synced_at = $2 WHERE subject_id = $1`, subjectID, start0); err != nil {
+		t.Fatal(err)
+	}
+	var turns []int
+	for m := 1; m <= 30; m++ {
+		at := start0.Add(time.Duration(m) * time.Minute)
+		due, err := st.ListDueGradeSources(ctx, at, grades.LiveSyncEvery, grades.FastSyncEvery)
+		if err != nil || len(due) > 1 {
+			t.Fatalf("минута %d: %v %v", m, due, err)
+		}
+		for _, d := range due {
+			turns = append(turns, m)
+			if _, err := testPool.Exec(ctx, `UPDATE grade_sources SET synced_at = $2 WHERE id = $1`, d.ID, at); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if fmt.Sprint(turns) != "[5 10 15 20 25 30]" {
+		t.Errorf("очередь сверки: %v", turns)
+	}
+	if _, err := testPool.Exec(ctx, `DELETE FROM grade_sources WHERE subject_id = $1 AND title LIKE 'Очередь %'`, subjectID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := testPool.Exec(ctx, `UPDATE grade_sources SET synced_at = now() WHERE subject_id = $1`, subjectID); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := testPool.Exec(ctx, `UPDATE practice_sessions SET canceled_at = NULL WHERE subject_id = $1`, subjectID); err != nil {
 		t.Fatal(err)

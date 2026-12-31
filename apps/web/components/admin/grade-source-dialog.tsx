@@ -112,7 +112,7 @@ const schema = z.object({
   groupColumn: z.string().trim(),
   totalColumn: z.string().trim(),
   maxTotal: z.string().regex(/^\d+([.,]\d+)?$/, "Число"),
-  syncHours: z.string().regex(/^\d+$/, "Целое число"),
+  syncMinutes: z.string().regex(/^\d+$/, "Целое число"),
   fastUntil: z.string().nullable(),
   enabled: z.boolean(),
   membersOnly: z.boolean(),
@@ -155,7 +155,7 @@ const EMPTY: FormValues = {
   groupColumn: "",
   totalColumn: "Итог",
   maxTotal: "100",
-  syncHours: "3",
+  syncMinutes: "15",
   fastUntil: null,
   enabled: true,
   membersOnly: false,
@@ -228,7 +228,7 @@ export function GradeSourceDialog({
             groupColumn: source.groupColumn,
             totalColumn: source.totalColumn,
             maxTotal: String(source.maxTotal),
-            syncHours: String(source.syncHours),
+            syncMinutes: String(source.syncMinutes),
             fastUntil: source.fastUntil,
             enabled: source.enabled,
             membersOnly: source.membersOnly,
@@ -265,7 +265,7 @@ export function GradeSourceDialog({
       groupColumn: values.groupColumn,
       totalColumn: values.totalColumn,
       maxTotal: Number(values.maxTotal.replace(",", ".")),
-      syncHours: Number(values.syncHours),
+      syncMinutes: Number(values.syncMinutes),
       fastUntil: values.fastUntil,
       enabled: values.enabled,
       membersOnly: values.membersOnly,
@@ -541,15 +541,15 @@ export function GradeSourceDialog({
 
       <FormGrid>
         <FormField
-          label="Синхронизация, часов"
-          htmlFor="gs-hours"
-          description="Как часто перечитывать таблицу (1–168)."
-          error={errors.syncHours?.message}
+          label="Синхронизация, минут"
+          htmlFor="gs-minutes"
+          description="Как часто перечитывать таблицу: от 5 минут до недели (10080)."
+          error={errors.syncMinutes?.message}
         >
           <Input
-            id="gs-hours"
+            id="gs-minutes"
             inputMode="numeric"
-            {...form.register("syncHours")}
+            {...form.register("syncMinutes")}
           />
         </FormField>
         <Controller

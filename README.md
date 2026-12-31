@@ -311,7 +311,7 @@ erDiagram
         text total_column
         float8 max_total
         jsonb columns
-        int4 sync_hours
+        int4 sync_minutes
         bool enabled
         timestamptz synced_at "может быть пустым"
         text sync_error

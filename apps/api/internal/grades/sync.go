@@ -15,7 +15,8 @@ import (
 	"github.com/kewldan/edu3105/apps/api/internal/store"
 )
 
-// retryAfter keeps a broken source from being hammered on every tick.
+// retryAfter keeps a broken source from being hammered on every tick; a source
+// with a shorter interval is retried after that interval.
 const retryAfter = 30 * time.Minute
 
 // FastSyncEvery is how often a sheet is synced until its FastUntil, when new
@@ -77,7 +78,7 @@ func (s *Syncer) syncDue(ctx context.Context) {
 		s.mu.Lock()
 		last := s.failedAt[src.ID]
 		s.mu.Unlock()
-		pause := retryAfter
+		pause := min(retryAfter, time.Duration(src.SyncMinutes)*time.Minute)
 		if src.FastUntil != nil && src.FastUntil.After(now) {
 			pause = FastSyncEvery
 		}

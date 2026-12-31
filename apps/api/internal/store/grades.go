@@ -13,7 +13,7 @@ import (
 )
 
 const gradeSourceColsTpl = `g.id, g.subject_id, g.title, g.spreadsheet_id, g.tab_pattern, g.name_column, g.id_column,
-	g.group_column, g.total_column, g.max_total, {columns}, g.scheme, g.sync_hours, g.fast_until, g.enabled, g.members_only, g.pass_fail,
+	g.group_column, g.total_column, g.max_total, {columns}, g.scheme, g.sync_minutes, g.fast_until, g.enabled, g.members_only, g.pass_fail,
 	g.exam_max, g.exam_admission, s.semester,
 	g.parent_id, g.synced_at, g.sync_error,
 	g.rows_count, g.created_at, g.updated_at, s.slug AS subject_slug, s.name AS subject_name,
@@ -101,10 +101,10 @@ func (s *Store) CheckGradeParent(ctx context.Context, id int64, in *models.Grade
 func (s *Store) CreateGradeSource(ctx context.Context, in *models.GradeSourceInput) (models.GradeSource, error) {
 	var id int64
 	err := s.db.QueryRow(ctx, `INSERT INTO grade_sources (subject_id, title, spreadsheet_id, tab_pattern, name_column,
-		id_column, group_column, total_column, max_total, columns, sync_hours, enabled, members_only, scheme, pass_fail, parent_id, fast_until, exam_max, exam_admission)
+		id_column, group_column, total_column, max_total, columns, sync_minutes, enabled, members_only, scheme, pass_fail, parent_id, fast_until, exam_max, exam_admission)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING id`,
 		in.SubjectID, in.Title, in.SpreadsheetID, in.TabPattern, in.NameColumn, in.IDColumn, in.GroupColumn,
-		in.TotalColumn, in.MaxTotal, in.Columns, in.SyncHours, in.Enabled, in.MembersOnly, in.Scheme, in.PassFail,
+		in.TotalColumn, in.MaxTotal, in.Columns, in.SyncMinutes, in.Enabled, in.MembersOnly, in.Scheme, in.PassFail,
 		in.ParentID, in.FastUntil, in.ExamMax, in.ExamAdmission).Scan(&id)
 	if err != nil {
 		return models.GradeSource{}, wrap(err)
@@ -129,12 +129,12 @@ func (s *Store) UpdateGradeSource(ctx context.Context, id int64, in *models.Grad
 		}
 		if _, err := tx.Exec(ctx, `UPDATE grade_sources SET subject_id = $2, title = $3, spreadsheet_id = $4, tab_pattern = $5,
 			name_column = $6, id_column = $7, group_column = $8, total_column = $9, max_total = $10, columns = $11,
-			sync_hours = $12, enabled = $13, members_only = $14, scheme = $15, pass_fail = $16, parent_id = $17, fast_until = $18,
+			sync_minutes = $12, enabled = $13, members_only = $14, scheme = $15, pass_fail = $16, parent_id = $17, fast_until = $18,
 			exam_max = $19, exam_admission = $20,
 			synced_at = NULL, updated_at = now()
 			WHERE id = $1`,
 			id, in.SubjectID, in.Title, in.SpreadsheetID, in.TabPattern, in.NameColumn, in.IDColumn, in.GroupColumn,
-			in.TotalColumn, in.MaxTotal, in.Columns, in.SyncHours, in.Enabled, in.MembersOnly, in.Scheme, in.PassFail,
+			in.TotalColumn, in.MaxTotal, in.Columns, in.SyncMinutes, in.Enabled, in.MembersOnly, in.Scheme, in.PassFail,
 			in.ParentID, in.FastUntil, in.ExamMax, in.ExamAdmission); err != nil {
 			return wrap(err)
 		}
@@ -175,14 +175,23 @@ func (s *Store) DeleteGradeSource(ctx context.Context, id int64) error {
 	})
 }
 
-// ListDueGradeSources returns enabled sources whose last successful sync is
-// older than their interval, or than live while a practice session of their
+// ListDueGradeSources returns enabled sources whose turn has come since their
+// last successful sync, or synced longer ago than live while a practice session of their
 // subject is on (from 10 minutes before the start to 30 minutes after the
 // end): then the grade changes get their time almost to the minute. Until
 // fast_until the interval is fast.
+//
+// Turns come every sync_minutes by the clock, shifted by the source's share of
+// the interval: six sheets synced every 15 minutes go 2.5 minutes apart. The
+// shift does not depend on when a sheet was synced last, so a restart or a
+// manual sync does not bring them together.
 func (s *Store) ListDueGradeSources(ctx context.Context, now time.Time, live, fast time.Duration) ([]models.GradeSource, error) {
 	return many[models.GradeSource](ctx, s.db, `SELECT `+gradeSourceCols+gradeSourceFrom+`
-		WHERE g.enabled AND g.parent_id IS NULL AND (g.synced_at IS NULL OR g.synced_at + g.sync_hours * interval '1 hour' <= $1
+		JOIN (SELECT id, (row_number() OVER (ORDER BY id) - 1)::float8 / count(*) OVER () AS shift
+			FROM grade_sources WHERE enabled AND parent_id IS NULL) turn ON turn.id = g.id
+		WHERE g.enabled AND g.parent_id IS NULL AND (g.synced_at IS NULL
+			OR floor(extract(epoch FROM g.synced_at)::float8 / (g.sync_minutes * 60) - turn.shift)
+				< floor(extract(epoch FROM $1::timestamptz)::float8 / (g.sync_minutes * 60) - turn.shift)
 			OR g.synced_at + make_interval(secs => $3) <= $1 AND g.fast_until > $1
 			OR g.synced_at + make_interval(secs => $2) <= $1 AND EXISTS (
 				SELECT 1 FROM practice_sessions ps WHERE ps.subject_id = g.subject_id AND ps.canceled_at IS NULL

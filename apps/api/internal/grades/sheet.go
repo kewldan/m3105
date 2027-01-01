@@ -70,10 +70,15 @@ func ParseTitle(page string) string {
 
 var groupInTextRe = regexp.MustCompile(`(?:^|[^\p{L}\d])([MМ]\d{4,5})(?:[^\p{L}\d]|$)`)
 
+// bareGroupRe finds a group written without its letter: «3110 кр1 матан».
+// Only bachelor groups of years 1–4 look like that, so years («2026») do not
+// pass for a group.
+var bareGroupRe = regexp.MustCompile(`(?:^|[^\p{L}\d])(3[1-4]\d{2})(?:[^\p{L}\d]|$)`)
+
 // TabGroup is the group of the rows of a tab that has neither a group column
 // nor section rows: the tab name when it is a group code, else the one group
 // code in the spreadsheet title («M3104. Алгебра» with a single «Sheet1»
-// tab), else the tab name as it is.
+// tab, or «3110 кр1 матан» without the letter), else the tab name as it is.
 func TabGroup(tabName, title string) string {
 	if groupRowRe.MatchString(strings.ToUpper(strings.TrimSpace(tabName))) {
 		return tabName
@@ -81,6 +86,11 @@ func TabGroup(tabName, title string) string {
 	m := groupInTextRe.FindAllStringSubmatch(strings.ToUpper(title), -1)
 	if len(m) == 1 {
 		return m[0][1]
+	}
+	if len(m) == 0 {
+		if b := bareGroupRe.FindAllStringSubmatch(title, -1); len(b) == 1 {
+			return "М" + b[0][1]
+		}
 	}
 	return tabName
 }
